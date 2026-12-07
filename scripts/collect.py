@@ -71,11 +71,11 @@ def stamp(value):
 
 
 def label(value):
-    return SAFE_LABEL.sub('', str(value or '')).strip()[:100]
+    return SAFE_LABEL.sub('', str(value or '')).replace('/', ' ').replace('\\', ' ').strip()[:100]
 
 
-def project(path):
-    return label(str(path or '').rstrip('/\\').replace('\\', '/').rsplit('/', 1)[-1])
+def project_key(path):
+    return os.path.normpath(path.replace('\\', '/')) if isinstance(path, str) and path else ''
 
 
 def blocks(value):
@@ -189,7 +189,9 @@ def usage_values(usage):
 
 
 class Metrics:
-    def __init__(self):
+    def __init__(self, phrases=False):
+        self.include_phrases = phrases
+        self.phrases = Counter()
         self.counts = Counter()
         self.days = Counter()
         self.day_words = Counter()
@@ -206,8 +208,10 @@ class Metrics:
         self.projects = Counter()
         self.intervals = []
 
-    def prompt(self, at, words):
+    def prompt(self, at, words, text=''):
         local = datetime.fromtimestamp(at)
+        if self.include_phrases:
+            self.phrases.update(extract_phrases(text))
         self.counts.update(prompts=1, words=words)
         self.days[local.date()] += 1
         self.day_words[local.date()] += words
@@ -233,7 +237,7 @@ class Metrics:
 
     def tool(self, name, args, namespace=''):
         name = label(name)
-        if not name:
+        if not name or '/' in name or '\\' in name:
             return
         namespace = label(namespace)
         server = ''
@@ -261,7 +265,7 @@ class Metrics:
     def merge(self, other):
         for field in ('counts', 'days', 'day_words', 'buckets', 'active_days', 'models', 'tools',
                       'mcp', 'skills', 'agents', 'tokens', 'files_created', 'files_modified',
-                      'projects', 'intervals'):
+                      'projects', 'intervals', 'phrases'):
             target = getattr(self, field)
             if isinstance(target, list):
                 target.extend(other.intervals)
@@ -352,18 +356,18 @@ def claude_session(rows, start, stop, fallback, child, metrics):
             prompt = human_text(raw)
             image_only = not raw and any(block.get('type') == 'image' for block in blocks(content))
             if prompt or image_only:
-                prompts.append((row.get('uuid'), at, len(WORDS.findall(prompt))))
+                prompts.append((row.get('uuid'), at, len(WORDS.findall(prompt)), prompt if metrics.include_phrases else ''))
                 times.append(at)
         elif kind == 'system' and row.get('subtype') == 'compact_boundary':
             compacts.append(at)
         elif kind == 'queue-operation' and row.get('operation') in {'interrupt', 'abort'}:
             interrupted.append(at)
     seen_prompts = set()
-    for uuid, at, words in prompts:
+    for uuid, at, words, text in prompts:
         if uuid and uuid in seen_prompts:
             continue
         seen_prompts.add(uuid)
-        metrics.prompt(at, words)
+        metrics.prompt(at, words, text)
         day = datetime.fromtimestamp(at).date()
         ranges[(sid, day)] = ranges.get((sid, day), 0) + 1
     metrics.models.update(replies.values())
@@ -375,7 +379,7 @@ def claude_session(rows, start, stop, fallback, child, metrics):
     times.extend(compacts)
     times.extend(interrupted)
     metrics.activity(times)
-    return sid, bool(times) and not child, project(cwd), ranges
+    return sid, bool(times) and not child, project_key(cwd), ranges
 
 
 def distinct_moments(times):
@@ -395,13 +399,13 @@ def codex_messages(metrics, messages, times):
                             ('assistant', ('response', 'item', 'event'))):
             rows = next((turn[(role, source)] for source in order if turn[(role, source)]), [])
             seen = set()
-            for at, identity, words, model in rows:
+            for at, identity, words, model, text in rows:
                 if identity in seen:
                     continue
                 seen.add(identity)
                 times.append(at)
                 if role == 'user':
-                    metrics.prompt(at, words)
+                    metrics.prompt(at, words, text)
                 else:
                     metrics.models[model] += 1
                     metrics.counts['replies'] += 1
@@ -488,7 +492,8 @@ def codex_session(rows, start, stop, fallback, metrics, pending_patches):
                                          for block in blocks(content))
                 if text or (role == 'user' and images):
                     messages[this_turn][(role, source)].append(
-                        (at, identity or at, len(WORDS.findall(text)) if role == 'user' else 0, actor_model)
+                        (at, identity or at, len(WORDS.findall(text)) if role == 'user' else 0, actor_model,
+                         text if role == 'user' and metrics.include_phrases else '')
                     )
         if kind == 'compacted' or event == 'context_compacted':
             compacts.append(at)
@@ -571,7 +576,7 @@ def codex_session(rows, start, stop, fallback, metrics, pending_patches):
     times.extend(compacts)
     times.extend(interrupted)
     metrics.activity(times)
-    return sid, bool(times) and not child, project(cwd), {}
+    return sid, bool(times) and not child, project_key(cwd), {}
 
 
 def parse_args(value):
@@ -599,8 +604,8 @@ def open_log(path, zstd):
 
 
 def scan(job):
-    source, path, start, stop, zstd = job
-    metrics = Metrics()
+    source, path, start, stop, zstd, phrases = job
+    metrics = Metrics(phrases)
     bad = Counter()
     fallback = path.name.split('.jsonl', 1)[0]
 
@@ -708,8 +713,8 @@ def read_history(path, start, stop, represented, metrics, sessions, missing):
                     continue
                 seen.add(identity)
                 day = datetime.fromtimestamp(at).date()
-                fallback[(sid, day)].append((at, len(WORDS.findall(text))))
-                projects[sid] = project(row.get('project'))
+                fallback[(sid, day)].append((at, len(WORDS.findall(text)), text if metrics.include_phrases else ''))
+                projects[sid] = project_key(row.get('project'))
     except OSError:
         missing['unreadable_files'] += 1
         return False
@@ -724,8 +729,8 @@ def read_history(path, start, stop, represented, metrics, sessions, missing):
         if missing_count <= 0:
             continue
         uncovered_sessions.add(sid)
-        for at, words in sorted(history_rows)[:missing_count]:
-            metrics.prompt(at, words)
+        for at, words, text in sorted(history_rows)[:missing_count]:
+            metrics.prompt(at, words, text)
             by_session[sid].append(at)
             rows += 1
     for sid, times in by_session.items():
@@ -734,6 +739,61 @@ def read_history(path, start, stop, represented, metrics, sessions, missing):
     missing['history_only_prompts'] += rows
     missing['history_only_sessions'] += len(uncovered_sessions)
     return True
+
+
+# Limit opt-in phrases to short messages made of plain words and reject common
+# credential and address labels, including ones written without digits.
+WORD = r"[^\W\d_]+(?:[-’'][^\W\d_]+)*"
+SHORT_PHRASE = re.compile(rf"{WORD}(?:[ \t]+{WORD}){{1,3}}[.!?]?")
+SENSITIVE = re.compile(
+    r"(?i)\b(?:password|passwd|secret|token|key|address|street|avenue|"
+    r"парол\w*|секрет\w*|токен\w*|ключ\w*|адрес\w*|ул|улиц\w*|проспект\w*)\b"
+)
+
+def extract_phrases(text):
+    text = text.strip().lower()
+    if not SHORT_PHRASE.fullmatch(text) or SENSITIVE.search(text):
+        return set()
+    words = WORDS.findall(text)
+    if all(2 <= len(word) <= 23 for word in words):
+        return {' '.join(words)}
+    return set()
+
+
+def project_letter(index):
+    result = ''
+    index += 1
+    while index:
+        index, rem = divmod(index - 1, 26)
+        result = chr(65 + rem) + result
+    return result
+
+
+def git_counts(paths, since, until):
+    months = Counter()
+    failures = 0
+    seen = set()
+    env = os.environ | {'GIT_NO_LAZY_FETCH': '1', 'GIT_TERMINAL_PROMPT': '0'}
+    for path in paths:
+        try:
+            proc = subprocess.run(
+                ['git', '-C', str(path), 'log', '--all', '--no-show-signature', '--format=%H %cI'],
+                capture_output=True, text=True, check=True, env=env,
+            )
+            for line in proc.stdout.splitlines():
+                oid, _, timestamp = line.partition(' ')
+                if oid in seen:
+                    continue
+                at = stamp(timestamp)
+                if at is not None:
+                    day = datetime.fromtimestamp(at).date()
+                    if since <= day <= until:
+                        seen.add(oid)
+                        months[day.strftime('%Y-%m')] += 1
+        except (OSError, subprocess.SubprocessError):
+            failures += 1
+    return {'commits': sum(months.values()), 'months': dict(sorted(months.items())),
+            'repositories': len(paths), 'unreadable': failures}
 
 
 def longest_streak(days):
@@ -768,8 +828,8 @@ def aggregate(args):
     since, until = args.since, args.until
     start, stop = (datetime.combine(day, datetime.min.time()).timestamp()
                    for day in (since, until + timedelta(days=1)))
-    jobs = [(source, path, start, stop, zstd) for source, path, _ in paths]
-    totals = Metrics()
+    jobs = [(source, path, start, stop, zstd, getattr(args, 'phrases', False)) for source, path, _ in paths]
+    totals = Metrics(getattr(args, 'phrases', False))
     sessions, represented = {}, Counter()
     read, sources = Counter(), Counter()
     if jobs:
@@ -801,11 +861,12 @@ def aggregate(args):
     heat = [[totals.buckets[(day, hour)] for hour in range(24)] for day in range(7)]
     by_hour = [sum(row[hour] for row in heat) for hour in range(24)]
     biggest = min(totals.days, key=lambda day: (-totals.days[day], day)) if totals.days else None
-    langs = Counter()
+    langs, extensions = Counter(), Counter()
     for path in totals.files_created | totals.files_modified:
         suffix = os.path.splitext(path)[1].lower().lstrip('.')
         if suffix and re.fullmatch(r'[a-z0-9]{1,10}', suffix):
             langs[LANGUAGE.get(suffix, '.' + suffix)] += 1
+            extensions['.' + suffix] += 1
     token_counts = dict(totals.tokens)
     token_counts['total'] = token_counts.get('input', 0) + token_counts.get('output', 0) + token_counts.get('claude_cache_extra', 0)
     token_counts.pop('claude_cache_extra', None)
@@ -820,8 +881,30 @@ def aggregate(args):
                       for kind, count in discovered.items()},
         'missing': {key: value for key, value in sorted(missing.items()) if value},
     }
-    return {
-        'version': 1, 'name': args.name, 'period': {'since': since.isoformat(), 'until': until.isoformat()},
+    project_rows = rank(totals.projects, 6)
+    for index, row in enumerate(project_rows):
+        row['name'] = (label(os.path.basename(row['name'])) if getattr(args, 'names', False)
+                       else 'проект ' + project_letter(index))
+        row['private'] = True
+        row['returns'] = max(0, row['count'] - 1)
+    day_intervals = defaultdict(list)
+    for interval_start, interval_end in totals.intervals:
+        while interval_start < interval_end:
+            day = datetime.fromtimestamp(interval_start).date()
+            boundary = datetime.combine(day + timedelta(days=1), datetime.min.time()).timestamp()
+            end = min(interval_end, boundary)
+            day_intervals[day].append((interval_start, end))
+            interval_start = end
+    longest = min(day_intervals, key=lambda day: (-union_hours(day_intervals[day]), day)) if day_intervals else None
+    span = (until - since).days + 1
+    quarter = max(1, (span + 3) // 4)
+    def quarter_stats(first, last):
+        selected = [day for day in dates if first <= day <= last]
+        return {'since': first.isoformat(), 'until': last.isoformat(), 'days': len(selected),
+                'prompts': sum(totals.days[day] for day in selected),
+                'words': sum(totals.day_words[day] for day in selected)}
+    result = {
+        'version': 1, 'name': args.name, 'names': bool(getattr(args, 'names', False)), 'period': {'since': since.isoformat(), 'until': until.isoformat()},
         'totals': {key: totals.counts[key] for key in ('prompts', 'words', 'replies', 'compactions',
                                                        'interruptions', 'lines_added', 'lines_removed')} | {
             'days': len(dates), 'sessions': len(sessions), 'active_hours_estimate': union_hours(totals.intervals),
@@ -836,9 +919,21 @@ def aggregate(args):
                    for row in rank(totals.models)],
         'tools': rank(totals.tools, 20), 'mcp': rank(totals.mcp, 20), 'skills': rank(totals.skills, 20),
         'agents': rank(totals.agents, 20), 'languages': rank(langs, 20),
-        'projects': [row | {'private': True} for row in rank(totals.projects, 6)],
+        'projects': project_rows, 'project_returns': sum(max(0, count - 1) for count in totals.projects.values()),
+        'hours': by_hour, 'weekdays': [sum(row) for row in heat], 'extensions': rank(extensions, 20),
+        'longest_day': {'date': longest.isoformat(), 'hours': union_hours(day_intervals[longest])} if longest else None,
+        'quarters': {'first': quarter_stats(since, since + timedelta(days=quarter - 1)),
+                     'last': quarter_stats(until - timedelta(days=quarter - 1), until)},
         'tokens': token_counts, 'coverage': coverage,
     }
+    if getattr(args, 'names', False):
+        file_names = Counter(os.path.basename(path) for path in totals.files_created | totals.files_modified)
+        result['files'] = [row | {'private': True} for row in rank(file_names)]
+    if getattr(args, 'phrases', False):
+        result['phrases'] = rank(Counter({phrase: count for phrase, count in totals.phrases.items() if count > 1}), 20)
+    if getattr(args, 'git', None):
+        result['git'] = git_counts(args.git, since, until)
+    return result
 
 
 def write_private(path, text):
@@ -859,13 +954,24 @@ def main(argv=None):
     parser.add_argument('--since', type=date.fromisoformat, default=date(date.today().year, 1, 1))
     parser.add_argument('--until', type=date.fromisoformat, default=date(date.today().year, 12, 31))
     parser.add_argument('--name', default='')
+    parser.add_argument('--names', action='store_true')
+    parser.add_argument('--phrases', action='store_true')
+    parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--git', nargs='+', type=Path, default=[])
     parser.add_argument('-o', type=Path, default=Path('out/wrapped.json'))
     args = parser.parse_args(argv)
     if args.since > args.until or args.until == date.max:
         parser.error('expected --since <= --until, with --until earlier than 9999-12-31')
     data = aggregate(args)
-    write_private(args.o, json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+    if not args.dry_run:
+        write_private(args.o, json.dumps(data, ensure_ascii=False, indent=2) + '\n')
     cov = data['coverage']
+    if args.dry_run:
+        for source, info in cov['by_source'].items():
+            print(f"{source}: {info['files_read']}/{info['files_total']} files")
+        if args.git:
+            print(f"git: {data['git']['repositories'] - data['git']['unreadable']}/{data['git']['repositories']} repositories; {data['git']['commits']} commits")
+        print(f"Requested period: {args.since} .. {args.until}")
     gaps = ', '.join(f'{key}={value}' for key, value in cov['missing'].items()) or 'none'
     print(f"Coverage: {cov['files_read']}/{cov['files_total']} files; "
           f"{cov['first_day'] or 'n/a'} .. {cov['last_day'] or 'n/a'}; {gaps}")

@@ -1,28 +1,47 @@
-/* AI Mindset Wrapped · бумага, механические щелчки и финальный аккорд */
+/* AIM Wrapped · бумага, механические щелчки и финальный аккорд */
 const Audio = window.AudioContext || window.webkitAudioContext;
-const STORAGE_KEY = 'aim-wrapped-sound';
+const SOUND_SESSION_SETTING = 'aim-wrapped-sound-v2';
+try { localStorage.removeItem('aim-wrapped-sound'); } catch {}
 
 function createSound(allowed) {
-  let enabled = false, preference = true;
-  let ctx, master, scene, noiseBuffer, resuming, revision = 0;
-  if (allowed && Audio) {
-    try { preference = localStorage.getItem(STORAGE_KEY) !== '0'; } catch {}
+  const available = allowed && Boolean(Audio);
+  let preference = true;
+  let ctx, master, compressor, scene, noiseBuffer, resuming, silentAudio, revision = 0, voices = 0;
+  if (available) {
+    try { preference = sessionStorage.getItem(SOUND_SESSION_SETTING) !== '0'; } catch {}
   }
 
-  function unlock() {
-    if (!allowed || !Audio || !preference) return;
+  function prepare() {
+    if (!available || !preference) return false;
     try {
       if (!ctx) {
         ctx = new Audio();
         master = ctx.createGain();
-        master.gain.value = 0.38;
-        master.connect(ctx.destination);
+        master.gain.value = 0.9;
+        compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -14;
+        compressor.ratio.value = 4;
+        master.connect(compressor).connect(ctx.destination);
       }
-      if (ctx.state !== 'running' && !resuming) {
-        resuming = ctx.resume().catch(() => {}).finally(() => { resuming = null; });
+      return true;
+    } catch { return false; }
+  }
+
+  function unlock() {
+    if (!prepare()) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+    try {
+      if (!silentAudio) {
+        silentAudio = document.createElement('audio');
+        silentAudio.src = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+        silentAudio.loop = true; silentAudio.playsInline = true; silentAudio.volume = 0.001;
+        silentAudio.hidden = true; document.body.append(silentAudio);
       }
-      enabled = true;
+      silentAudio.play()?.catch(() => {});
     } catch {}
+    if (ctx.state === 'running') return;
+    resuming ||= ctx.resume().catch(() => {}).finally(() => { resuming = null; });
+    return resuming;
   }
 
   function clear() {
@@ -34,18 +53,19 @@ function createSound(allowed) {
     setTimeout(() => previous.disconnect(), 30);
   }
 
-  function toggle() {
-    if (!allowed || !Audio) return;
-    preference = !enabled;
+  function setEnabled(value, persist = true) {
+    if (!available) return;
+    preference = value;
     if (preference) unlock();
-    else { enabled = false; clear(); }
-    try { localStorage.setItem(STORAGE_KEY, preference ? '1' : '0'); } catch {}
+    else { clear(); silentAudio?.pause(); }
+    if (persist) { try { sessionStorage.setItem(SOUND_SESSION_SETTING, preference ? '1' : '0'); } catch {} }
   }
 
   function voice(node, time, duration, volume, attack) {
+    voices++;
     const envelope = ctx.createGain();
     envelope.gain.setValueAtTime(0.0001, time);
-    envelope.gain.exponentialRampToValueAtTime(volume, time + attack);
+    envelope.gain.exponentialRampToValueAtTime(volume * 2, time + attack);
     envelope.gain.exponentialRampToValueAtTime(0.0001, time + duration);
     envelope.connect(scene);
     node.onended = () => envelope.disconnect();
@@ -79,6 +99,17 @@ function createSound(allowed) {
   }
 
   const effects = {
+    boot: t => {
+      noise(t, 0.54, 0.13, 2300, 620, 0.06);
+      [523, 659, 784, 1047].forEach((hz, i) =>
+        tone(t + i * 0.07, 0.55, 0.075, hz, hz, i ? 'sine' : 'triangle', 0.038));
+    },
+    branch: (t, i) => {
+      const pitch = [440, 495, 554, 587, 659][i % 5];
+      tone(t, 0.080, 0.043, pitch, pitch * .96, 'triangle');
+      noise(t, 0.045, 0.040, 1720, 860);
+    },
+    tap: t => tone(t, 0.10, 0.085, 525, 240, 'triangle'),
     paper: t => noise(t, 0.46, 0.18, 2450, 620, 0.038),
     tear: t => {
       noise(t, 0.32, 0.18, 3650, 920, 0.025);
@@ -109,16 +140,19 @@ function createSound(allowed) {
       tone(t, 0.095, 0.076, pitch, pitch * .96, 'triangle');
       noise(t, 0.042, 0.046, 2150, 1380);
     },
-    chord: t => [196, 246.94, 293.66, 392].forEach((hz, i) =>
-      tone(t + i * 0.035, 0.59 - i * 0.05, 0.09, hz, hz, i ? 'sine' : 'triangle', 0.028))
+    chord: t => [196, 246.94, 293.66, 392].forEach((hz, i) => {
+      for (const pitch of [hz, hz * 2]) tone(t + i * 0.035, 0.59 - i * 0.05, 0.09, pitch, pitch, i ? 'sine' : 'triangle', 0.028);
+    })
   };
 
   function cue(effect, index = 0) {
-    if (!enabled) return;
+    if (!preference || !ctx) return;
     if (ctx.state !== 'running') {
       const requested = performance.now(), version = revision;
       resuming?.then(() => {
-        if (ctx.state === 'running' && version === revision && performance.now() - requested < 140) cue(effect, index);
+        if (ctx.state === 'running' && version === revision && (effect === 'boot' || performance.now() - requested < 140)) {
+          cue(effect, index);
+        }
       });
       return;
     }
@@ -129,7 +163,17 @@ function createSound(allowed) {
     effects[effect](ctx.currentTime, index);
   }
 
-  return { unlock, toggle, clear, cue, get enabled() { return enabled; }, available: allowed && Boolean(Audio) };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) silentAudio?.pause();
+    else if (preference && ctx) unlock();
+  });
+
+  return {
+    available, prepare, unlock, setEnabled, clear, cue,
+    get enabled() { return available && preference; },
+    get running() { return ctx?.state === 'running'; },
+    get debug() { return { voices, state: ctx?.state || 'uninitialized', compressor: Boolean(compressor), audioSession: navigator.audioSession?.type || null }; }
+  };
 }
 
 const branches = {

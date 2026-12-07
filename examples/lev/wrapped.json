@@ -1,0 +1,458 @@
+{
+  "version": 1,
+  "fictional": true,
+  "name": "Лев Речин",
+  "names": false,
+  "period": {
+    "since": "2026-01-01",
+    "until": "2026-12-31"
+  },
+  "totals": {
+    "days": 133,
+    "prompts": 1023,
+    "words": 18601,
+    "replies": 496,
+    "sessions": 86,
+    "active_hours_estimate": 87.3,
+    "files_created": 22,
+    "files_modified": 47,
+    "mcp_calls": 75,
+    "tool_calls": 385,
+    "subagents": 1
+  },
+  "streak": {
+    "days": 8,
+    "start": "2026-11-08",
+    "end": "2026-11-15"
+  },
+  "months": {
+    "2026-01": {
+      "days": 3,
+      "prompts": 22,
+      "words": 399
+    },
+    "2026-02": {
+      "days": 6,
+      "prompts": 39,
+      "words": 673
+    },
+    "2026-03": {
+      "days": 9,
+      "prompts": 75,
+      "words": 1398
+    },
+    "2026-04": {
+      "days": 9,
+      "prompts": 72,
+      "words": 1268
+    },
+    "2026-05": {
+      "days": 12,
+      "prompts": 94,
+      "words": 1726
+    },
+    "2026-06": {
+      "days": 11,
+      "prompts": 93,
+      "words": 1687
+    },
+    "2026-07": {
+      "days": 13,
+      "prompts": 73,
+      "words": 1286
+    },
+    "2026-08": {
+      "days": 18,
+      "prompts": 140,
+      "words": 2431
+    },
+    "2026-09": {
+      "days": 11,
+      "prompts": 113,
+      "words": 2090
+    },
+    "2026-10": {
+      "days": 19,
+      "prompts": 135,
+      "words": 2477
+    },
+    "2026-11": {
+      "days": 19,
+      "prompts": 153,
+      "words": 2880
+    },
+    "2026-12": {
+      "days": 3,
+      "prompts": 14,
+      "words": 286
+    }
+  },
+  "heatmap": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      17,
+      30,
+      21,
+      18,
+      20,
+      0,
+      22,
+      12,
+      16,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      15,
+      16,
+      25,
+      17,
+      15,
+      0,
+      16,
+      19,
+      21,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      18,
+      35,
+      26,
+      24,
+      19,
+      0,
+      24,
+      24,
+      25,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      16,
+      27,
+      27,
+      25,
+      26,
+      0,
+      32,
+      33,
+      32,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      18,
+      11,
+      20,
+      14,
+      20,
+      0,
+      15,
+      21,
+      24,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      11,
+      17,
+      11,
+      12,
+      8,
+      0,
+      12,
+      11,
+      7,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      13,
+      9,
+      9,
+      13,
+      0,
+      8,
+      11,
+      8,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "hours": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    102,
+    149,
+    139,
+    119,
+    121,
+    0,
+    129,
+    131,
+    133,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "weekdays": [
+    156,
+    144,
+    195,
+    218,
+    143,
+    89,
+    78
+  ],
+  "peak_hour": 9,
+  "biggest_day": {
+    "date": "2026-03-25",
+    "prompts": 13
+  },
+  "longest_day": {
+    "date": "2026-11-12",
+    "hours": 2.85
+  },
+  "quarters": {
+    "first": {
+      "since": "2026-01-01",
+      "until": "2026-04-02",
+      "days": 19,
+      "prompts": 146,
+      "words": 2644
+    },
+    "last": {
+      "since": "2026-10-01",
+      "until": "2026-12-31",
+      "days": 41,
+      "prompts": 302,
+      "words": 5643
+    }
+  },
+  "models": [
+    {
+      "name": "GPT-5.2",
+      "count": 255,
+      "share": 0.5141
+    },
+    {
+      "name": "Claude Sonnet 4.5",
+      "count": 144,
+      "share": 0.2903
+    },
+    {
+      "name": "GPT-5.1",
+      "count": 97,
+      "share": 0.1956
+    }
+  ],
+  "tools": [
+    {
+      "name": "Read",
+      "count": 151
+    },
+    {
+      "name": "web_search",
+      "count": 82
+    },
+    {
+      "name": "Write",
+      "count": 46
+    },
+    {
+      "name": "Edit",
+      "count": 31
+    }
+  ],
+  "mcp": [
+    {
+      "name": "search",
+      "count": 42
+    },
+    {
+      "name": "sheets",
+      "count": 33
+    }
+  ],
+  "projects": [
+    {
+      "name": "проект A",
+      "count": 33,
+      "returns": 32,
+      "private": true
+    },
+    {
+      "name": "проект B",
+      "count": 23,
+      "returns": 22,
+      "private": true
+    },
+    {
+      "name": "проект C",
+      "count": 15,
+      "returns": 14,
+      "private": true
+    },
+    {
+      "name": "проект D",
+      "count": 8,
+      "returns": 7,
+      "private": true
+    },
+    {
+      "name": "проект E",
+      "count": 7,
+      "returns": 6,
+      "private": true
+    }
+  ],
+  "project_returns": 81,
+  "extensions": [
+    {
+      "name": ".md",
+      "count": 28
+    },
+    {
+      "name": ".csv",
+      "count": 16
+    },
+    {
+      "name": ".docx",
+      "count": 13
+    },
+    {
+      "name": ".xlsx",
+      "count": 7
+    }
+  ],
+  "languages": [
+    {
+      "name": "Markdown",
+      "count": 28
+    },
+    {
+      "name": "CSV",
+      "count": 16
+    },
+    {
+      "name": "Word",
+      "count": 13
+    }
+  ],
+  "coverage": {
+    "files_read": 86,
+    "files_total": 86,
+    "first_day": "2026-01-10",
+    "last_day": "2026-12-07",
+    "by_source": {
+      "codex": {
+        "files_read": 86,
+        "files_total": 86,
+        "sessions": 86
+      }
+    },
+    "missing": {}
+  }
+}

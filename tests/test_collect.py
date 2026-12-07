@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -97,7 +98,13 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(data['coverage']['missing']['malformed_rows'], 1)
         self.assertEqual(data['streak']['days'], 2)
         self.assertEqual(data['months']['2026-03'], {'days': 2, 'prompts': 2, 'words': 6})
-        self.assertEqual(data['projects'], [{'name': 'film-archive', 'count': 2, 'private': True}])
+        self.assertEqual(data['projects'], [{'name': 'проект A', 'count': 2, 'private': True, 'returns': 1}])
+        self.assertEqual(data['project_returns'], 1)
+        self.assertEqual(data['extensions'], [{'name': '.py', 'count': 1}])
+        self.assertEqual(data['hours'][10], 1)
+        self.assertEqual(data['weekdays'][3:5], [1, 1])
+        self.assertEqual(data['longest_day'], {'date': '2026-03-05', 'hours': 0.12})
+        self.assertNotIn('film-archive', json.dumps(data))
         self.assertEqual(data['languages'], [{'name': 'Python', 'count': 1}])
         self.assertEqual(data['tokens']['total'], 15)
         result = json.dumps(data)
@@ -177,6 +184,64 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(data['totals']['lines_added'], 1)
         self.assertEqual(data['tokens']['total'], 11)
         self.assertEqual(data['coverage']['first_day'], '2026-03-05')
+
+    def test_names_phrases_and_quarters(self):
+        save_rows(self.home / 'claude/projects/p/one.jsonl', [
+            claude('user', '2026-01-03T10:00:00', message={'content': 'Собери мои заметки'}, uuid='a'),
+            claude('user', '2026-01-04T10:00:00', message={'content': 'Собери мои заметки'}, uuid='b'),
+            claude('user', '2026-10-04T10:00:00', message={'content': 'Собери мои заметки'}, uuid='c'),
+            claude('user', '2026-10-05T10:00:00', message={'content': 'пароль badsecret'}, uuid='d'),
+            claude('user', '2026-10-06T10:00:00', message={'content': 'пароль badsecret'}, uuid='e'),
+        ])
+        args = argparse.Namespace(source='claude-code', name='Demo', since=date(2026, 1, 1),
+                                  until=date(2026, 12, 31), names=True, phrases=True)
+        data = collect.aggregate(args)
+        self.assertEqual(data['projects'][0]['name'], 'film-archive')
+        self.assertTrue(data['projects'][0]['private'])
+        self.assertTrue(data['names'])
+        self.assertEqual(data['phrases'], [{'name': 'собери мои заметки', 'count': 3}])
+        self.assertEqual(data['quarters']['first']['prompts'], 2)
+        self.assertEqual(data['quarters']['last']['prompts'], 3)
+        self.assertNotIn('badsecret', json.dumps(data))
+        for value in ('Пушкинская улица', 'почта user@example.test', 'секрет из заметки', 'текст /work/private'):
+            self.assertEqual(collect.extract_phrases(value), set())
+
+    def test_projects_with_the_same_basename_are_distinct(self):
+        for index, cwd in enumerate(('/synthetic/a/studio', '/synthetic/b/studio', '/synthetic/a/studio')):
+            row = claude('user', f'2026-03-05T1{index}:00:00', message={'content': 'sample prompt'})
+            row.update(cwd=cwd, sessionId=str(index))
+            save_rows(self.home / f'claude/projects/p/{index}.jsonl', [row])
+        data = self.aggregate('claude-code')
+        self.assertEqual([row['count'] for row in data['projects']], [2, 1])
+        self.assertEqual(data['project_returns'], 1)
+        self.assertNotIn('studio', json.dumps(data))
+
+    def test_dry_run_does_not_write(self):
+        output = self.home / 'out' / 'wrapped.json'
+        with patch('sys.stdout', new=io.StringIO()) as stdout:
+            collect.main(['--source', 'codex', '--dry-run', '-o', str(output)])
+        self.assertFalse(output.exists())
+        self.assertIn('codex: 0/0 files', stdout.getvalue())
+        self.assertIn('Requested period:', stdout.getvalue())
+
+    def test_git_is_local_and_counts_months(self):
+        repo = self.home / 'synthetic-repo'
+        repo.mkdir()
+        def git(*args, env=None):
+            subprocess.run(['git', '-C', str(repo), *args], check=True, capture_output=True, env=env)
+        git('init')
+        git('config', 'user.name', 'Synthetic')
+        git('config', 'user.email', 'synthetic@example.test')
+        (repo / 'dummy.txt').write_text('test')
+        git('add', 'dummy.txt')
+        import os
+        env = os.environ | {'GIT_AUTHOR_DATE': '2026-03-05T10:00:00+00:00',
+                            'GIT_COMMITTER_DATE': '2026-03-05T10:00:00+00:00'}
+        git('commit', '-m', 'test', env=env)
+        data = collect.git_counts([repo, repo], date(2026, 1, 1), date(2026, 12, 31))
+        self.assertEqual(data['commits'], 1)
+        self.assertEqual(data['months'], {'2026-03': 1})
+        self.assertNotIn(str(repo), json.dumps(data))
 
     def test_no_logs_writes_a_valid_empty_report(self):
         output = self.home / 'output/wrapped.json'

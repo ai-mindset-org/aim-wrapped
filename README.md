@@ -1,24 +1,24 @@
-# AI Mindset Wrapped
+# Твой год с AI
 
-Твой год с AI в одной офлайн-деке. AI Mindset Wrapped считает работу по доступным локальным логам Claude Code и Codex. Ассистент может дополнить цифры историей из памяти и текущего проекта. Дека листается тапом, рисует графики из знаков и звучит. В «Листе» можно выбрать карточки 9:16 и сохранить PNG 1080 × 1920 или ZIP.
+AI Mindset Wrapped собирает из локальных журналов Claude Code и Codex 14 карточек. Ты увидишь, в какие часы чаще всего возвращался к работе, какой проект открывал снова и что изменилось к концу года. Ассистент может добавить несколько эпизодов из твоих заметок и памяти.
 
-| Обложка | Год по месяцам | Архетип |
+| Обложка Миры | Ритм недели | Архетип года |
 | --- | --- | --- |
-| ![Обложка AI Mindset Wrapped](docs/01.jpg) | ![Месяцы в AI Mindset Wrapped](docs/02.jpg) | ![Архетип AI Mindset Wrapped](docs/03.jpg) |
+| ![Мира Вельт, вымышленный пример в тёмной теме](docs/01.jpg) | ![Запросы Миры по дням недели и часам](docs/02.jpg) | ![Архетип Миры и три факта из её статистики](docs/03.jpg) |
 
 ## Самый короткий путь
 
-Вставь в Claude Code или Codex одну строку:
+Вставь этот запрос в Claude Code или Codex.
 
 ```
 Установи skill из https://github.com/ai-mindset-org/aim-wrapped в мою папку skills и собери мой wrapped за 2026 год
 ```
 
-Пример готовой деки: [итоги года AI Mindset](https://wrapped.lab.aimindset.org/?utm_source=website&utm_medium=article&utm_campaign=wrapped-2026&utm_content=github-aim-wrapped).
+Открой готовый HTML двойным кликом. Листай тапом или стрелками. В «Листе» выбери карточки и сохрани PNG 9:16, 1:1 или ZIP. Итоговая карточка умеет открыть системное меню «Поделиться», когда браузер поддерживает передачу картинок.
 
-## Установка
+## Установка вручную
 
-Нужны Git, Python 3.10+ и браузер. Системный `zstd` нужен для чтения сжатых архивов Codex, если такие есть.
+Нужны Git, Python 3.10+ и браузер. Для сжатых архивов Codex понадобится системный `zstd`.
 
 **Claude Code**
 
@@ -29,40 +29,33 @@ git clone https://github.com/ai-mindset-org/aim-wrapped ~/.claude/skills/aim-wra
 **Codex**
 
 ```bash
-mkdir -p ~/.agents/skills
 git clone https://github.com/ai-mindset-org/aim-wrapped ~/.agents/skills/aim-wrapped
 ```
 
-## Запуск
-
-В Claude Code или Codex напиши «сделай wrapped». Для ручного запуска из корня клона:
+Запусти команды из каталога клона, чтобы собрать свою деку или вымышленный пример.
 
 ```bash
-python3 scripts/collect.py -o out/wrapped.json
-python3 scripts/build.py out/wrapped.json -o out/wrapped.html
-```
-
-Если ассистент собрал историю, передай `out/story.json` вторым аргументом сборщика. [Формат истории](references/story.md).
-
-```bash
+python3 scripts/collect.py --dry-run --since 2026-01-01 --until 2026-12-31
+python3 scripts/collect.py --name "Твой ник" --since 2026-01-01 --until 2026-12-31 -o out/wrapped.json
+python3 scripts/build.py out/wrapped.json --theme paper --accent '#AF5633' --tone dry -o out/wrapped.html
 python3 scripts/build.py --demo -o out/demo.html
 ```
 
-Открой HTML двойным кликом. Тап по карточке и стрелки листают деку. «Лист» открывает загрузку PNG и ZIP. Если выгрузка в Safari не сработала, открой HTML в Chrome. Для другого периода укажи `--since YYYY-MM-DD --until YYYY-MM-DD`. У сборщика есть `--lang en`, `--accent "#D92027"` и `--links ""` для отключения подписи на карточках.
+Тема по умолчанию тёмная. Акцент подбирается по имени. Доступны тёплый (`warm`), сухой (`dry`) и слегка ироничный (`roast`) тоны. `--no-brand` убирает подпись с карточек. Для личной истории передай `out/story.json` вторым аргументом сборщику. [Формат истории](references/story.md).
 
-## Покрытие и приватность
+## Приватность
 
-Скрипты работают локально. В `wrapped.json` попадают агрегаты, имена рабочих папок и названия инструментов. Тексты разговоров, содержимое файлов, полные пути и суммы расходов остаются в источниках. История Claude Code может сохранить запрос после удаления расшифровки. Такие записи пополняют счётчики запросов, а статистика ответов и инструментов берётся из сохранившихся расшифровок.
+- Журналы читаются на твоём компьютере. HTML открывается офлайн.
+- По умолчанию сохраняются счётчики, технические названия и псевдонимы проектов. `--names` и `--phrases` включаются отдельно.
+- Итоговый PNG содержит имя, архетип и два числа. Остальные карточки для публикации выбираешь сам.
 
-Временные метрики используют местное время. Активные часы оценены по интервалам до 10 минут между соседними событиями одной сессии, с объединением накладывающихся интервалов. Статистика файлов опирается на зафиксированные операции записи и правки. Секция «Покрытие» показывает даты, прочитанные файлы и пробелы.
-
-Персональный HTML содержит имена проектов из агрегатов. Для публикации выбирай PNG или ZIP и проверь карточки перед отправкой. В стандартной выгрузке имена приватных проектов скрыты. Раскрытие включается в «Листе», а содержимое авторских карточек стоит проверить отдельно.
+[Гид по сборке своего Wrapped](https://wrapped.lab.aimindset.org/make/?utm_source=github&utm_medium=readme&utm_campaign=wrapped-2026&utm_content=guide) · [Командный Wrapped AI Mindset](https://wrapped.lab.aimindset.org/?utm_source=website&utm_medium=article&utm_campaign=wrapped-2026&utm_content=github-aim-wrapped)
 
 ## Вдохновлено
 
-- [Granola Crunched](https://www.granola.ai/crunched)
-- [ai-wrapped Даниила Трабуна](https://github.com/danieltrbn/trabun-skills/tree/main/skills/ai-wrapped)
-- [claude-wrapped Nate Herk](https://github.com/nateherkai/claude-wrapped)
+- [ai-wrapped Даниила Трабуна](https://github.com/danieltrbn/trabun-skills/tree/main/skills/ai-wrapped) – Memory Mode и выбор карточек в двух форматах.
+- [claude-wrapped Нейта Херка](https://github.com/nateherkai/claude-wrapped) – архетип по нескольким признакам.
+- [Granola Crunched](https://www.granola.ai/crunched) – эпизоды из рабочего года.
 
 ## AI Mindset
 
@@ -71,4 +64,4 @@ python3 scripts/build.py --demo -o out/demo.html
 - [Мини-лаба «Мой 2026 {итоги}», с 19 декабря](https://my-2026.lab.aimindset.org/?utm_source=website&utm_medium=article&utm_campaign=wrapped-2026&utm_content=github-aim-wrapped)
 - [Канал AI Mindset](https://t.me/ai_mind_set)
 
-Код под [MIT](LICENSE). Шрифт JetBrains Mono под [SIL Open Font License](assets/fonts/JetBrainsMono-OFL.txt).
+[MIT](LICENSE) · [Сторонние материалы](THIRD_PARTY.md) · [Лицензия JetBrains Mono](assets/fonts/JetBrainsMono-OFL.txt)
