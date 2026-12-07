@@ -138,7 +138,7 @@
     }
   }
 
-  const defaults = ['cover', 'surprise', 'persona', 'share'].map(id => data.slides.findIndex(s => s.id === id));
+  const defaults = ['share', 'cover', 'surprise', 'persona'].map(id => data.slides.findIndex(s => s.id === id));
   let selected = [...defaults], bundle;
   function prepareBundle() {
     const indices = [...selected];
@@ -157,17 +157,20 @@
     ctx.fillStyle = paper ? '#f6f2e8' : '#070707'; ctx.fillRect(0,0,1080,1350);
     ctx.fillStyle = paper ? '#13120f' : '#f0efe9';
     await document.fonts.ready;
-    const person = data.slides.find(s => s.id === 'share');
-    ctx.font = 'bold 38px "JetBrains Mono", monospace'; ctx.fillText(person.name, 55, 67, 970);
-    ctx.font = '24px "JetBrains Mono", monospace'; ctx.fillText(person.persona, 55, 106, 970);
+    const height = 1238, gap = 18, largeWidth = height * 9 / 16;
+    const smallHeight = (height - gap * 2) / 3, smallWidth = smallHeight * 9 / 16;
+    const left = (canvas.width - largeWidth - 20 - smallWidth) / 2;
     for (let i=0;i<4;i++) {
       const blob = await png(indices[i], 'story', false);
       const url = URL.createObjectURL(blob), img = new Image();
       try { await new Promise((resolve,reject) => { img.onload=resolve; img.onerror=reject; img.src=url; });
-        ctx.drawImage(img, 261 + (i%2)*286, 135 + Math.floor(i/2)*510, 270, 480);
+        if (i === 0) ctx.drawImage(img, left, 56, largeWidth, height);
+        else ctx.drawImage(img, left + largeWidth + 20, 56 + (i - 1) * (smallHeight + gap), smallWidth, smallHeight);
       } finally { URL.revokeObjectURL(url); }
     }
-    ctx.font = '20px "JetBrains Mono", monospace'; ctx.fillText('собрано AI Mindset Wrapped', 55, 1305);
+    if (data.credit) {
+      ctx.font = '20px "JetBrains Mono", monospace'; ctx.fillText(data.credit, left, 1325);
+    }
     return await new Promise((resolve,reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('PNG encoding failed')), 'image/png'));
   }
   const file = (blob, filename) => new File([blob], filename, {type:'image/png'});
