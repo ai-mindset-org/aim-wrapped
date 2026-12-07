@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AI Mindset Wrapped</title>
+  <link rel="stylesheet" href="wrapped.css">
+</head>
+<body>
+  <main class="app">
+    <nav class="rail" id="rail" aria-label="Экраны"></nav>
+    <div class="stage">
+      <div class="viewport" id="vp"><div class="deck" id="deck" aria-live="polite"></div></div>
+    </div>
+    <footer class="toolbar">
+      <nav class="ctrl" aria-label="Навигация">
+        <button id="prev" type="button" aria-label="Назад">←</button>
+        <span id="position"></span>
+        <button id="next" type="button" aria-label="Вперёд">→</button>
+      </nav>
+      <div class="side">
+        <aside class="source" id="source" hidden>
+          <h2>Источник</h2>
+          <p id="source-text"></p>
+        </aside>
+        <div class="actions">
+          <button id="save" class="action" type="button"></button>
+          <button id="list-open" class="action" type="button"></button>
+          <button id="sound" class="action" type="button" aria-pressed="false"></button>
+          <span class="share-status" id="share-status" role="status"></span>
+        </div>
+        <details id="coverage">
+          <summary></summary>
+          <p></p>
+          <ul></ul>
+        </details>
+      </div>
+    </footer>
+    <dialog id="list-dialog" aria-labelledby="list-title">
+      <div class="list-inner">
+        <header>
+          <h2 id="list-title"></h2>
+          <button id="list-close" type="button" aria-label="Закрыть">×</button>
+        </header>
+        <p id="list-hint"></p>
+        <div id="list-items"></div>
+        <label class="privacy"><input type="checkbox" id="private-names"> <span id="privacy-label"></span></label>
+        <div class="list-buttons">
+          <button type="button" id="select-all"></button>
+          <button type="button" id="download-zip"></button>
+        </div>
+        <p id="export-status" role="status"></p>
+      </div>
+    </dialog>
+  </main>
+  <!-- WRAPPED_DATA -->
+  <script src="sound.js"></script>
+  <script src="codeart.js"></script>
+  <script src="wrapped.js"></script>
+  <script src="export.js"></script>
+</body>
+</html>

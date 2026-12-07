@@ -1,0 +1,9 @@
+*.zip
+.DS_Store
+/BRIEF-W8.md
+/logs/
+/out/
+BRIEF-W8.md
+W8-receipt.md
+__pycache__/
+logs/

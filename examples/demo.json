@@ -1,0 +1,389 @@
+{
+  "version": 1,
+  "name": "Мира Вельт",
+  "period": {
+    "since": "2026-01-01",
+    "until": "2026-12-07"
+  },
+  "totals": {
+    "days": 160,
+    "prompts": 905,
+    "words": 15385,
+    "replies": 610,
+    "sessions": 140,
+    "active_hours_estimate": 96.5,
+    "files_created": 36,
+    "files_modified": 48,
+    "lines_added": 9604,
+    "lines_removed": 1028,
+    "tool_calls": 299,
+    "mcp_calls": 29,
+    "skill_calls": 18,
+    "subagents": 8,
+    "compactions": 12,
+    "interruptions": 15
+  },
+  "streak": {
+    "days": 14,
+    "start": "2026-10-03",
+    "end": "2026-10-16"
+  },
+  "months": {
+    "2026-02": {
+      "days": 9,
+      "prompts": 48,
+      "words": 816
+    },
+    "2026-03": {
+      "days": 14,
+      "prompts": 86,
+      "words": 1462
+    },
+    "2026-04": {
+      "days": 10,
+      "prompts": 54,
+      "words": 918
+    },
+    "2026-05": {
+      "days": 20,
+      "prompts": 126,
+      "words": 2142
+    },
+    "2026-06": {
+      "days": 12,
+      "prompts": 67,
+      "words": 1139
+    },
+    "2026-07": {
+      "days": 12,
+      "prompts": 55,
+      "words": 935
+    },
+    "2026-08": {
+      "days": 21,
+      "prompts": 93,
+      "words": 1581
+    },
+    "2026-09": {
+      "days": 14,
+      "prompts": 73,
+      "words": 1241
+    },
+    "2026-10": {
+      "days": 23,
+      "prompts": 147,
+      "words": 2499
+    },
+    "2026-11": {
+      "days": 18,
+      "prompts": 125,
+      "words": 2125
+    },
+    "2026-12": {
+      "days": 7,
+      "prompts": 31,
+      "words": 527
+    }
+  },
+  "heatmap": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      17,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      1,
+      3,
+      5,
+      7,
+      9,
+      2,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      7,
+      9,
+      11,
+      13,
+      15,
+      17,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      2,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      14,
+      16,
+      1,
+      3,
+      5,
+      7,
+      9,
+      11,
+      13,
+      15,
+      17,
+      2,
+      4,
+      6,
+      2,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      1,
+      3,
+      5,
+      7,
+      9,
+      11,
+      13,
+      2,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      11,
+      13,
+      15,
+      17,
+      2,
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      1,
+      3,
+      2,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      3,
+      5,
+      7,
+      9,
+      11,
+      13,
+      15,
+      17,
+      2,
+      4,
+      6,
+      8,
+      10,
+      2,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      8,
+      10,
+      12,
+      14,
+      16,
+      1,
+      3,
+      6,
+      8,
+      10,
+      12,
+      14,
+      16,
+      18,
+      2,
+      0
+    ]
+  ],
+  "peak_hour": 21,
+  "biggest_day": {
+    "date": "2026-10-12",
+    "prompts": 29
+  },
+  "models": [
+    {
+      "name": "claude-sonnet",
+      "count": 281,
+      "share": 0.4607
+    },
+    {
+      "name": "gpt-5-codex",
+      "count": 213,
+      "share": 0.3492
+    },
+    {
+      "name": "claude-opus",
+      "count": 116,
+      "share": 0.1902
+    }
+  ],
+  "tools": [
+    {
+      "name": "Read",
+      "count": 134
+    },
+    {
+      "name": "Edit",
+      "count": 79
+    },
+    {
+      "name": "Bash",
+      "count": 57
+    }
+  ],
+  "mcp": [
+    {
+      "name": "local-catalog",
+      "count": 29
+    }
+  ],
+  "skills": [
+    {
+      "name": "film-index",
+      "count": 12
+    },
+    {
+      "name": "light-check",
+      "count": 6
+    }
+  ],
+  "agents": [
+    {
+      "name": "reviewer",
+      "count": 8
+    }
+  ],
+  "languages": [
+    {
+      "name": "Python",
+      "count": 31
+    },
+    {
+      "name": "Markdown",
+      "count": 22
+    }
+  ],
+  "projects": [
+    {
+      "name": "silver-contact",
+      "count": 67,
+      "private": true
+    },
+    {
+      "name": "stage-lantern",
+      "count": 46,
+      "private": true
+    },
+    {
+      "name": "slow-frame",
+      "count": 19,
+      "private": true
+    }
+  ],
+  "tokens": {
+    "input": 5802412,
+    "output": 536489,
+    "cache_read": 1015196,
+    "cache_write": 12000,
+    "reasoning": 12130,
+    "total": 6350901
+  },
+  "coverage": {
+    "files_read": 146,
+    "files_total": 150,
+    "first_day": "2026-02-02",
+    "last_day": "2026-12-07",
+    "by_source": {
+      "claude-code": {
+        "files_read": 111,
+        "files_total": 115,
+        "sessions": 105
+      },
+      "codex": {
+        "files_read": 35,
+        "files_total": 35,
+        "sessions": 35
+      }
+    },
+    "missing": {
+      "duplicate_files": 4,
+      "history_only_prompts": 13,
+      "history_only_sessions": 5,
+      "unlogged_activity": 1
+    }
+  }
+}
