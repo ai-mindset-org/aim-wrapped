@@ -125,7 +125,7 @@ T.share = s => `<div class="cover-meta"${A('up', 190)}><span>${esc(s.sub)}</span
   ${stats(s.stats, 590)}<button class="card-button" data-share type="button"${A('up', 770)}>${esc(s.cta)} <span aria-hidden="true">↑</span></button>`;
 
 T.next = s => `${head(s.title)}<p class="reflection"${A('up', 340)}>${esc(s.text)}</p>${art(s.art, 'echo-art')}
-  <ul class="next-links">${s.items.map((item, i) =>
+  <div class="show-yours"><strong>Покажи свой</strong><div><button type="button" data-set-download>Набор одной картинкой</button><button type="button" data-set-copy>Скопировать</button><a href="${esc(data.shareUrl)}" target="_blank" rel="noopener noreferrer">Показать в комментариях</a></div></div><ul class="next-links">${s.items.map((item, i) =>
     `<li${A('up', 500 + i * 130)}><a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">
       <span>${esc(item.title)}</span><span>${esc(item.date)} ↗</span></a></li>`).join('')}</ul>`;
 
@@ -294,6 +294,8 @@ function wire() {
   deckEl.addEventListener('click', event => {
     if (event.target.closest('[data-next]')) navigate(cur + 1);
     if (event.target.closest('[data-share]')) window.exportCards?.one(cur);
+    if (event.target.closest('[data-set-download]')) window.exportCards?.setDownload();
+    if (event.target.closest('[data-set-copy]')) window.exportCards?.setCopy();
   });
   let start;
   deckEl.addEventListener('pointerdown', event => {

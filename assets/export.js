@@ -19,7 +19,10 @@
   async function png(index, format, includeNames = false) {
     await document.fonts.ready;
     const raw = data.slides[index];
-    const slide = includeNames ? raw : raw.share || raw;
+    let slide = includeNames ? raw : raw.share || raw;
+    if (!includeNames && raw.id === 'memory') slide = {...raw, cards: []};
+    if (!includeNames && ['models', 'tools'].includes(raw.id)) slide = {...raw, entries: []};
+    if (!includeNames && raw.id === 'files') slide = {...slide, groups: []};
     const holder = document.createElement('div');
     holder.innerHTML = slideHTML(slide, index, data.slides.length);
     const card = holder.firstElementChild;
@@ -31,7 +34,7 @@
     card.querySelectorAll('[data-count]').forEach(node => { node.textContent = fmt(+node.dataset.count); });
     card.querySelectorAll('button').forEach(button => button.remove());
     const content = new XMLSerializer().serializeToString(card);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${outputHeight}" viewBox="0 0 450 ${height}"><foreignObject width="450" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" class="app exported" style="width:450px;height:${height}px;position:relative;padding:0;display:block;font-family:var(--mono)"><style>${css}</style>${content}</div></foreignObject></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="450" height="${height}" viewBox="0 0 450 ${height}"><foreignObject width="450" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" class="app exported" style="width:450px;height:${height}px;position:relative;padding:0;display:block;font-family:var(--mono)"><style>${css}</style>${content}</div></foreignObject></svg>`;
     const img = new Image();
     await new Promise((resolve, reject) => {
       img.onload = resolve;
@@ -135,7 +138,66 @@
     }
   }
 
-  window.exportCards = {one, prepare};
+  const defaults = ['cover', 'surprise', 'persona', 'share'].map(id => data.slides.findIndex(s => s.id === id));
+  let selected = [...defaults], bundle;
+  function prepareBundle() {
+    const indices = [...selected];
+    const entry = {}; bundle = entry;
+    entry.pending = (async () => {
+      const files = [file(await collage(indices), 'aim-wrapped-set.png')];
+      for (const index of indices) files.push(file(await png(index, 'story', false), name(index, 'story')));
+      entry.files = files;
+    })().catch(() => { if (bundle === entry) bundle = null; });
+  }
+  const caption = data.caption;
+  async function collage(indices = selected) {
+    const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1350;
+    const ctx = canvas.getContext('2d');
+    const paper = data.theme === 'paper';
+    ctx.fillStyle = paper ? '#f6f2e8' : '#070707'; ctx.fillRect(0,0,1080,1350);
+    ctx.fillStyle = paper ? '#13120f' : '#f0efe9';
+    await document.fonts.ready;
+    const person = data.slides.find(s => s.id === 'share');
+    ctx.font = 'bold 38px "JetBrains Mono", monospace'; ctx.fillText(person.name, 55, 67, 970);
+    ctx.font = '24px "JetBrains Mono", monospace'; ctx.fillText(person.persona, 55, 106, 970);
+    for (let i=0;i<4;i++) {
+      const blob = await png(indices[i], 'story', false);
+      const url = URL.createObjectURL(blob), img = new Image();
+      try { await new Promise((resolve,reject) => { img.onload=resolve; img.onerror=reject; img.src=url; });
+        ctx.drawImage(img, 261 + (i%2)*286, 135 + Math.floor(i/2)*510, 270, 480);
+      } finally { URL.revokeObjectURL(url); }
+    }
+    ctx.font = '20px "JetBrains Mono", monospace'; ctx.fillText('собрано AI Mindset Wrapped', 55, 1305);
+    return await new Promise((resolve,reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('PNG encoding failed')), 'image/png'));
+  }
+  const file = (blob, filename) => new File([blob], filename, {type:'image/png'});
+  async function copyImage(make, filename) {
+    try {
+      const pending = make();
+      try {
+        if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error('Clipboard unavailable');
+        await navigator.clipboard.write([new ClipboardItem({'image/png': pending})]);
+        status.textContent = 'Скопировано · вставь в комментарий: Cmd+V или Ctrl+V';
+        showStatus(status.textContent);
+      } catch { download(await pending, filename); status.textContent = 'Буфер недоступен · PNG скачан'; showStatus(status.textContent); }
+    } catch { status.textContent = L.failed; showStatus(L.failed); }
+  }
+  async function setDownload() { try { download(await collage(), 'aim-wrapped-set.png'); status.textContent = L.done; } catch { status.textContent = L.failed; } }
+  function setCopy() { return copyImage(collage, 'aim-wrapped-set.png'); }
+  async function shareSet() {
+    status.textContent = L.busy;
+    try {
+      const entry = bundle;
+      if (!entry?.files) { await entry?.pending; status.textContent = 'Набор готов · нажми ещё раз'; return; }
+      const files = entry.files;
+      if (navigator.share && navigator.canShare?.({files})) {
+        try { await navigator.share({files}); status.textContent = L.done; return; }
+        catch (error) { if (error.name === 'AbortError') return; }
+      }
+      download(await zip(files.map(f => [f.name, f])), 'aim-wrapped-set.zip'); status.textContent = L.done;
+    } catch { status.textContent = L.failed; }
+  }
+  window.exportCards = {one, prepare, setDownload, setCopy};
   prepare(cur);
   $('#list-title').textContent = L.title;
   $('#list-hint').textContent = L.hint;
@@ -148,12 +210,32 @@
   $('#list-close').setAttribute('aria-label', L.close);
   list.innerHTML = data.slides.map((s, i) => `<div class="list-row">
     <label><input type="checkbox" value="${i}"${s.id === 'memory' ? '' : ' checked'}> ${nn(i + 1)} · ${esc(s.title)}</label>
-    <button type="button" data-png="${i}">${L.png}</button></div>`).join('');
+    <span class="row-actions"><button type="button" data-png="${i}">${L.png}</button><button type="button" data-copy="${i}">Скопировать</button></span></div>`).join('');
+  const slots = $('#set-slots');
+  function updateSet() {
+    slots.innerHTML = selected.map((index, slot) => `<label>${slot+1} <select data-slot="${slot}" aria-label="Карточка ${slot+1}">${data.slides.map((slide, i) => `<option value="${i}"${i === index ? ' selected' : ''}>${nn(i+1)} · ${esc(slide.title)}</option>`).join('')}</select></label>`).join('');
+  }
+  slots.onchange = event => {
+    const slot = Number(event.target.dataset.slot), index = Number(event.target.value), old = selected.indexOf(index);
+    if (old >= 0) selected[old] = selected[slot];
+    selected[slot] = index; updateSet(); prepareBundle();
+  };
+  updateSet();
+  prepareBundle();
+  $('#caption-text').textContent = caption;
+  $('#comments-link').href = data.shareUrl;
+  $('#comments-url').textContent = data.shareUrl;
+  $('#caption-copy').onclick = async () => { try { await navigator.clipboard.writeText(caption); status.textContent = 'Подпись скопирована'; } catch { status.textContent = 'Выдели и скопируй подпись выше'; } };
+  $('#set-download').onclick = setDownload;
+  $('#set-copy').onclick = setCopy;
+  $('#set-share').onclick = shareSet;
   $('#list-open').onclick = () => { status.textContent = ''; dialog.showModal(); };
   $('#list-close').onclick = () => dialog.close();
   $('#select-all').onclick = () => list.querySelectorAll('input').forEach(node => { node.checked = true; });
   $('#download-zip').onclick = () => run(checked(), true);
   list.onclick = event => {
+    const copyButton = event.target.closest('[data-copy]');
+    if (copyButton) copyImage(() => png(Number(copyButton.dataset.copy), 'story'), name(Number(copyButton.dataset.copy), 'story'));
     const button = event.target.closest('[data-png]');
     if (button) run([Number(button.dataset.png)], false);
   };

@@ -427,6 +427,8 @@ def main(argv=None):
     parser.add_argument('--no-brand', action='store_true')
     parser.add_argument('--names', action='store_true', help='show project names in a legacy wrapped.json')
     parser.add_argument('--links', default=None, help=argparse.SUPPRESS)
+    parser.add_argument('--share-url', default='https://t.me/ai_mind_set')
+    parser.add_argument('--cards', type=Path, help='folder for HTML and share.txt; PNGs are made in the browser')
     parser.add_argument('-o', type=Path, default=Path('out/wrapped.html'))
     args = parser.parse_args(argv)
     if args.demo == bool(args.wrapped):
@@ -444,7 +446,15 @@ def main(argv=None):
         accent = args.accent or PALETTE[by_name]
         credit = '' if args.no_brand else (args.links if args.links is not None else COPY[args.lang]['credit'])
         payload = deck(data, story, args.lang, accent, args.theme, args.tone, credit, args.names)
+        if not re.fullmatch(r'https?://[^\s]+', args.share_url):
+            raise ValueError('--share-url must be an http or https address')
+        payload['shareUrl'] = args.share_url
+        payload['caption'] = f"Мой год с AI · {next(s['persona'] for s in payload['slides'] if s['id'] == 'share')}. Собрано skill AI Mindset Wrapped: https://wrapped.lab.aimindset.org/make/?utm_source=telegram&utm_medium=comment&utm_campaign=wrapped-2026&utm_content=share"
+        if args.cards:
+            args.o = args.cards / args.o.name
         write_private(args.o, make_html(payload))
+        if args.cards:
+            write_private(args.o.parent / 'share.txt', payload['caption'] + '\n' + args.share_url + '\n')
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         parser.exit(2, f'build: {error}\n')
     print(f'{args.o} · {len(payload["slides"])} cards · {payload["coverage"]["summary"]}')

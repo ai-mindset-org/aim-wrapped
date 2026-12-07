@@ -59,6 +59,21 @@ class BuilderTests(unittest.TestCase):
         self.assertNotIn('synthetic-private-project', json.dumps(slides['projects']['share']))
         self.assertNotIn('synthetic-file.example', json.dumps(slides['files']['share']))
 
+    def test_cards_writes_caption_and_configured_address(self):
+        folder = self.directory / 'cards'
+        data = self.read_deck_from_cards(folder)
+        caption = (folder / 'share.txt').read_text(encoding='utf-8')
+        self.assertIn(data['caption'], caption)
+        self.assertIn('https://t.me/example/42', caption)
+        self.assertNotIn('synthetic-private-project', caption)
+        self.assertFalse(list(folder.glob('*.png')))
+
+    def read_deck_from_cards(self, folder):
+        result = self.build('--demo', '--cards', folder, '--share-url', 'https://t.me/example/42')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        page = (folder / self.output.name).read_text(encoding='utf-8')
+        return json.loads(re.search(r'window\.__WRAPPED__=(\{[^\n]+\});</script>', page)[1])
+
     def test_quote_requires_explicit_consent(self):
         story = self.directory / 'story.json'
         example = json.loads((MIRA / 'story.json').read_text(encoding='utf-8'))

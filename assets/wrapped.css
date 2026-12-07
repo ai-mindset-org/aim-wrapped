@@ -270,3 +270,6 @@ body.png .viewport{border-radius:0;box-shadow:none}
 .privacy[hidden]{display:none}
 .list-buttons{display:flex;gap:8px;flex-wrap:wrap}
 .list-inner input{accent-color:var(--red)}
+
+.set-actions{border-block:1px dashed var(--ui-line);padding:12px 0;margin:10px 0}.set-actions strong{display:block;margin-bottom:8px}.set-actions button,.set-actions a{display:inline-block;margin:3px 2px 3px 0}.set-actions p{overflow-wrap:anywhere;font-size:10px}.list-row .row-actions{display:flex;gap:3px}.list-row .row-actions button{padding:6px}.show-yours{border-block:1px dashed var(--line);padding:9px 0;font:700 11px/1.3 var(--mono)}.show-yours>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.show-yours button,.show-yours a{font:400 10px/1.3 var(--mono);border:1px solid var(--line);padding:5px;text-decoration:none}.exported .show-yours{display:none}
+#set-slots{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}#set-slots label{display:flex;align-items:center;gap:5px;min-width:0}#set-slots select{min-width:0;width:100%;font:inherit;color:var(--ui-ink);background:var(--ui);border:1px solid var(--ui-line);padding:6px}
