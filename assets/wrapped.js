@@ -1,29 +1,42 @@
 /* AI Mindset Wrapped · card layout and offline presentation. */
 const Q = new URLSearchParams(location.search);
 const PNG = Q.has('png') || Q.has('card');
-const STILL = PNG || Q.has('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const still = () => PNG || Q.has('still') || reducedMotion.matches;
 const locale = {
   ru: {
-    save: 'Картинка', share: 'Поделиться картинкой', download: 'Сохранить PNG', list: 'Лист', sound: 'Звук',
-    coverage: 'Покрытие', nav: 'Навигация', screens: 'Экраны', prev: 'Назад', next: 'Вперёд',
-    start: 'Нажми, чтобы начать · со звуком', silent: 'Без звука', soundBlocked: 'Звук заблокирован · нажми «Звук»',
-    title: 'Выбери карточки', hint: 'Отметь нужные карточки и выбери формат PNG.',
-    private: 'Включить названия проектов и файлов в PNG', all: 'Выбрать все', zip: 'Скачать ZIP',
-    format: 'Формат', both: 'Оба', png: 'PNG', busy: 'Готовлю картинки…', ready: 'Картинка готова · нажми ещё раз',
-    done: 'Готово', empty: 'Выбери хотя бы одну карточку', failed: 'PNG не создан. Попробуй открыть файл в Chromium.',
-    shareFailed: 'Системный шеринг недоступен · скачиваю PNG', months: 'Запросы по месяцам', missing: 'нет данных',
-    close: 'Закрыть', prompts: 'запросов', monthNames: 'янв фев мар апр май июн июл авг сен окт ноя дек'
+    save: 'картинка', share: 'поделиться картинкой', download: 'сохранить PNG', list: 'лист', sound: 'звук',
+    coverage: 'покрытие', nav: 'навигация', screens: 'экраны', prev: 'назад', next: 'вперёд',
+    start: 'нажми, чтобы начать · со звуком', silent: 'без звука', soundBlocked: 'звук заблокирован · нажми «звук»',
+    title: 'выбери карточки', hint: 'отметь нужные карточки и выбери формат PNG.',
+    private: 'включить названия проектов и файлов в PNG', all: 'выбрать все', zip: 'скачать ZIP',
+    format: 'формат', both: 'оба', png: 'PNG', busy: 'готовлю картинки…', ready: 'картинка готова · нажми ещё раз',
+    done: 'готово', empty: 'выбери хотя бы одну карточку', failed: 'не удалось создать PNG. Попробуй открыть файл в Chromium.',
+    shareFailed: 'системный шеринг недоступен · скачиваю PNG', months: 'запросы по месяцам', missing: 'нет данных',
+    set: 'набор · выбери четыре карточки', setDownload: 'набор одной картинкой', setCopy: 'скопировать',
+    setShare: 'поделиться набором', setReady: 'набор готов · нажми ещё раз', slot: 'карточка',
+    setPrivacy: 'в экспорте скрыты личные детали из памяти, моделей, инструментов и файлов.',
+    copyCaption: 'скопировать подпись', comments: 'показать в комментариях', showYours: 'покажи свой',
+    captionCopied: 'подпись скопирована', captionSelect: 'выдели и скопируй подпись выше',
+    copied: 'скопировано · вставь в комментарий через Cmd+V или Ctrl+V', copyFallback: 'буфер недоступен · PNG скачан',
+    close: 'закрыть', prompts: 'запросов', monthNames: 'янв фев мар апр май июн июл авг сен окт ноя дек'
   },
   en: {
-    save: 'Image', share: 'Share image', download: 'Save PNG', list: 'List', sound: 'Sound',
-    coverage: 'Coverage', nav: 'Navigation', screens: 'Slides', prev: 'Previous', next: 'Next',
-    start: 'Tap to start · with sound', silent: 'Without sound', soundBlocked: 'Sound is blocked · tap “Sound”',
-    title: 'Choose your cards', hint: 'Select the cards and choose a PNG size.',
-    private: 'Include project and file names in PNGs', all: 'Select all', zip: 'Download ZIP',
-    format: 'Format', both: 'Both', png: 'PNG', busy: 'Creating images…', ready: 'Image ready · tap again',
-    done: 'Done', empty: 'Choose at least one card', failed: 'Could not create PNG. Try opening the file in Chromium.',
-    shareFailed: 'Sharing unavailable · saving PNG', months: 'Prompts by month', missing: 'no data',
-    close: 'Close', prompts: 'prompts', monthNames: 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'
+    save: 'image', share: 'share image', download: 'save PNG', list: 'list', sound: 'sound',
+    coverage: 'coverage', nav: 'navigation', screens: 'slides', prev: 'previous', next: 'next',
+    start: 'tap to start · with sound', silent: 'without sound', soundBlocked: 'sound is blocked · tap “sound”',
+    title: 'choose your cards', hint: 'select the cards and choose a PNG size.',
+    private: 'include project and file names in PNGs', all: 'select all', zip: 'download ZIP',
+    format: 'format', both: 'both', png: 'PNG', busy: 'creating images…', ready: 'image ready · tap again',
+    done: 'done', empty: 'choose at least one card', failed: 'could not create PNG. Try opening the file in Chromium.',
+    shareFailed: 'sharing unavailable · saving PNG', months: 'prompts by month', missing: 'no data',
+    set: 'set · choose four cards', setDownload: 'set as one image', setCopy: 'copy',
+    setShare: 'share set', setReady: 'set ready · tap again', slot: 'card',
+    setPrivacy: 'exports hide private details from memories, models, tools and files.',
+    copyCaption: 'copy caption', comments: 'show in comments', showYours: 'show yours',
+    captionCopied: 'caption copied', captionSelect: 'select and copy the caption above',
+    copied: 'copied · paste into a comment with Cmd+V or Ctrl+V', copyFallback: 'clipboard unavailable · PNG downloaded',
+    close: 'close', prompts: 'prompts', monthNames: 'jan feb mar apr may jun jul aug sep oct nov dec'
   }
 };
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -31,21 +44,23 @@ const data = window.__WRAPPED__;
 const L = locale[data.lang];
 const deckEl = $('#deck'), vp = $('#vp'), stage = $('.stage'), rail = $('#rail');
 const save = $('#save'), soundButton = $('#sound'), bootScreen = $('#boot-screen');
-const sound = createSound(!STILL && Q.get('sound') !== '0');
-const exitTimers = new WeakMap();
-let els, cur = -1, timers = [], playback = 0, feedbackTimer;
+const sound = createSound(!still() && Q.get('sound') !== '0');
+let els, cur = -1, timers = [], feedbackTimer;
+let gesture, moving = [], animations = [];
 
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const fmt = value => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const nn = n => String(n).padStart(2, '0');
 const A = (kind, delay = 0) => ` data-a="${kind}" style="--d:${delay}ms"`;
-const nameSize = name => Math.min(68, Math.max(34, 96 - 2 * name.length));
-const count = (value, delay) => ` data-count="${value}" data-d="${delay}">${STILL ? fmt(value) : 0}`;
+const nameSize = name => Math.max(27, Math.min(68, 96 - 2 * name.length,
+  605 / Math.max(...name.split(' ').map(word => word.length))));
+const bigSize = value => Math.min(152, 641 / (fmt(value).length - .35));
+const count = (value, delay) => ` data-count="${value}" data-d="${delay}">${fmt(value)}`;
 const head = title => `<h2 class="art-title"${A('up', 200)}>${esc(title)}</h2>`;
 const note = text => text ? `<p class="card-note"${A('up', 900)}>${esc(text)}</p>` : '';
 const empty = () => `<p class="empty-note"${A('up', 350)}>${esc(data.empty)}</p>`;
 const art = (rows, cls = '') => `<pre class="code-art ${cls}" aria-hidden="true">${rows.map((row, i) =>
-  `<span${A('wipe', 220 + i * 27)}>${esc(row).replace(/[+#=]/g, '<b>$&</b>')}</span>`).join('')}</pre>`;
+  `<span${A('wipe', 220 + i * 27)}>${esc(row).replace(/[+✦]/g, '<b>$&</b>')}</span>`).join('')}</pre>`;
 const stats = (items, delay = 400) => `<dl class="art-stats">${items.map(([value, label], i) =>
   `<div${A('up', delay + i * 120)}><dt>${esc(label)}</dt><dd${count(value, delay + i * 120 + 100)}</dd></div>`).join('')}</dl>`;
 const facts = entries => entries.length ? `<ul class="facts">${entries.map((row, i) =>
@@ -67,18 +82,24 @@ function chart(values, git) {
   }).join('')}</div>`;
 }
 const T = {};
-T.cover = s => `
-  <div class="cover-meta"${A('up', 190)}><span>${esc(s.sub)}</span>${s.example ? `<span>${esc(s.example)}</span>` : ''}</div>
-  ${art(s.art, 'cover-art')}
-  <div class="cover-text" style="--name-size:${nameSize(s.name)}px">
-    <h1${A('up', 400)}>${esc(s.name)}</h1>
-    <p${A('up', 520)}>${esc(s.promise)} <strong>${esc(s.scale)}</strong></p>
+const metainfo = s => `<div class="cover-meta"><span>${esc(s.sub)}</span>${s.example ? `<span>${esc(s.example)}</span>` : ''}</div>`;
+const portrait = (rows, stickers = []) => `<div class="portrait">
+  <pre class="portrait-code" aria-hidden="true">${rows.map((row, i) =>
+    `<span style="--row:${i}">${esc(row)}</span>`).join('')}</pre>
+  ${stickers.map(([value, label]) => `<div class="sticker"><b>${fmt(value)}</b><span>${esc(label)}</span></div>`).join('')}
+</div>`;
+
+T.cover = s => `${metainfo(s)}
+  ${portrait(s.art, s.stickers)}
+  <div class="cover-text" style="--name-size:${nameSize(s.name)}px;--number-size:${bigSize(s.number) * .55}px">
+    <h1>${esc(s.name)}</h1>
+    <div class="cover-number"><b>${fmt(s.number)}</b><p><strong>${esc(s.number_title)}</strong><span>${esc(s.number_label)}</span></p></div>
   </div>
-  <button class="card-button" data-next type="button"${A('up', 680)}>${esc(s.cta)} <span aria-hidden="true">→</span></button>`;
+  <button class="card-button" data-next type="button">${esc(s.cta)} <span aria-hidden="true">→</span></button>`;
 
 T.big = s => `${head(s.title)}
-  <div class="big-core"${A('up', 340)}><b${count(s.number, 440)}</b><p>${esc(s.text)}</p></div>
-  ${art(s.art, 'echo-art')}${note(s.note)}`;
+  <div class="big-core" style="--big-size:${bigSize(s.number)}px"><b${count(s.number, 440)}</b><p>${esc(s.text)}</p></div>
+  ${note(s.note)}`;
 
 T.metrics = s => `${head(s.title)}${stats(s.stats)}${chart(s.values, s.git)}
   ${note([s.git_note, s.note].filter(Boolean).join(' · '))}`;
@@ -111,7 +132,7 @@ T.quarters = s => `${head(s.title)}<div class="quarter-wrap">${s.rows.map((row, 
     ${row.stats.length ? stats(row.stats, 400 + i * 180) : `<p class="quiet">${esc(data.noData)}</p>`}</section>`).join('')}</div>${note(s.note)}`;
 
 T.persona = s => `<p class="eyebrow"${A('up', 180)}>${esc(s.title)}</p>
-  ${head(s.head)}${art(s.art, 'echo-art')}<p class="summary"${A('up', 300)}>${esc(s.text)}</p>
+  ${head(s.head)}${portrait(s.art)}<p class="summary"${A('up', 300)}>${esc(s.text)}</p>
   ${facts(s.entries)}${note(s.note)}`;
 
 T.memory = s => `${head(s.title)}${s.cards.length ? `<div class="memory-stack" data-rows="${s.cards.length}">${s.cards.map((card, i) =>
@@ -119,20 +140,21 @@ T.memory = s => `${head(s.title)}${s.cards.length ? `<div class="memory-stack" d
     ${card.kind === 'quote' ? `<blockquote>«${esc(card.text)}»</blockquote>` : `<p>${esc(card.text)}</p>`}</section>`).join('')}</div>`
   : `<p class="reflection"${A('up', 360)}>${esc(s.text)}</p>${art(s.art, 'echo-art')}${note(s.note)}`}`;
 
-T.share = s => `<div class="cover-meta"${A('up', 190)}><span>${esc(s.sub)}</span>${s.example ? `<span>${esc(s.example)}</span>` : ''}</div>
-  ${art(s.art, 'share-art')}
+T.share = s => `${metainfo(s)}
+  ${portrait(s.art)}
   <div class="share-person"${A('up', 450)}><h2 style="--name-size:${nameSize(s.name)}px">${esc(s.name)}</h2><p>${esc(s.persona)}</p></div>
   ${stats(s.stats, 590)}<button class="card-button" data-share type="button"${A('up', 770)}>${esc(s.cta)} <span aria-hidden="true">↑</span></button>`;
 
 T.next = s => `${head(s.title)}<p class="reflection"${A('up', 340)}>${esc(s.text)}</p>${art(s.art, 'echo-art')}
-  <div class="show-yours"><strong>Покажи свой</strong><div><button type="button" data-set-download>Набор одной картинкой</button><button type="button" data-set-copy>Скопировать</button><a href="${esc(data.shareUrl)}" target="_blank" rel="noopener noreferrer">Показать в комментариях</a></div></div><ul class="next-links">${s.items.map((item, i) =>
+  <div class="show-yours"><strong>${L.showYours}</strong><div><button type="button" data-set-download>${L.setDownload}</button><button type="button" data-set-copy>${L.setCopy}</button><a href="${esc(data.shareUrl)}" target="_blank" rel="noopener noreferrer">${L.comments}</a></div></div><ul class="next-links">${s.items.map((item, i) =>
     `<li${A('up', 500 + i * 130)}><a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">
       <span>${esc(item.title)}</span><span>${esc(item.date)} ↗</span></a></li>`).join('')}</ul>`;
 
 function slideHTML(s, i, n) {
   const classes = `slide th-${data.theme} t-${s.type}`;
   return `<section class="${classes}" data-id="${esc(s.id)}" aria-label="${esc(s.title)}">
-    <div class="guides" aria-hidden="true"><i></i><i></i></div><div class="crease"></div>
+    <div class="guides" aria-hidden="true"><i></i><i></i></div>
+    ${numberBackdrop(s)}
     <header class="chrome" aria-hidden="true">
       <div class="slide-dots">${Array.from({ length: n }, (_, j) => `<i${i === j ? ' class="current"' : ''}></i>`).join('')}</div>
       <span>${nn(i + 1)} / ${nn(n)}</span>
@@ -145,66 +167,139 @@ function render() {
   const n = data.slides.length;
   deckEl.innerHTML = data.slides.map((s, i) => slideHTML(s, i, n)).join('');
   els = [...deckEl.children];
+  els.forEach(el => { el.inert = true; });
   rail.innerHTML = data.slides.map((s, i) => `<button type="button" data-i="${i}"><span>${nn(i + 1)}</span><span>${esc(s.title)}</span></button>`).join('');
 }
 
-function play(el, sequence, s, final, motion) {
-  const at = (ms, fn) => timers.push(setTimeout(fn, ms));
-  if (motion && sound.enabled) slideCues(el, s.type, final, at, sound.cue);
-  el.querySelectorAll('[data-count]').forEach(node => {
-    const value = Number(node.dataset.count);
-    node.textContent = fmt(motion ? 0 : value);
-    if (!motion) return;
-    at(Number(node.dataset.d), () => {
-      const start = performance.now();
-      const tick = time => {
-        if (sequence !== playback) return;
-        const p = Math.min(1, (time - start) / 1100);
-        node.textContent = fmt(Math.round(value * (1 - (1 - p) ** 4)));
-        if (p < 1) requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
+function clearMovement() {
+  animations.forEach(animation => animation.cancel());
+  moving.forEach(el => {
+    el.classList.remove('adjacent');
+    el.style.removeProperty('transform');
   });
+  moving = [];
+  animations = [];
 }
-function go(index, {animate = true, user = false, force = false} = {}) {
-  const i = Math.max(0, Math.min(els.length - 1, index));
-  if (i === cur && !force) return;
-  const sequence = ++playback;
-  const prev = i !== cur && els[cur], card = els[i], s = data.slides[i];
-  const motion = animate && !STILL;
-  timers.forEach(clearTimeout); timers = [];
-  sound.clear();
-  clearTimeout(exitTimers.get(card));
-  const backwards = i < cur;
-  cur = i;
-  els.forEach(el => {
-    el.inert = el !== card;
-    el.classList.remove('cur', 'in-unfold', 'in-back');
+
+const shift = x => `translateX(${x}px)`;
+
+function place(current, adjacent, edge, offset) {
+  moving = adjacent ? [current, adjacent] : [current];
+  current.style.transform = shift(offset);
+  if (adjacent) {
+    adjacent.classList.add('adjacent');
+    adjacent.style.transform = shift(offset + edge);
+  }
+}
+
+function settle(current, adjacent, edge, from, to) {
+  place(current, adjacent, edge, to);
+  const duration = Math.max(170, 335 * Math.abs(to - from) / deckEl.offsetWidth);
+  const easing = getComputedStyle(vp).getPropertyValue('--ease').trim();
+  animations = moving.map((el, i) => {
+    const base = i ? edge : 0;
+    return el.animate([{transform: shift(from + base)}, {transform: shift(to + base)}],
+      {duration, easing, fill: 'both'});
   });
-  if (prev && motion) {
-    prev.classList.add('prev', 'out');
-    exitTimers.set(prev, setTimeout(() => prev.classList.remove('prev', 'out', 'on'), 820));
-  } else if (prev) {
-    prev.classList.remove('prev', 'out', 'on');
+  const first = animations[0];
+  first.finished.then(() => {
+    if (animations[0] === first) clearMovement();
+  }, () => {});
+}
+
+function go(index, {user = false, offset = 0} = {}) {
+  const i = Math.max(0, Math.min(els.length - 1, index));
+  if (i === cur) return;
+  clearMovement();
+  gesture = null;
+  const previous = els[cur], card = els[i], s = data.slides[i];
+  const direction = Math.sign(i - cur);
+  cur = i;
+  if (previous) {
+    previous.inert = true;
+    previous.classList.remove('cur');
   }
-  card.classList.remove('prev', 'out', 'on');
+  card.inert = false;
   card.classList.add('cur');
-  if (motion) {
-    card.classList.add(backwards ? 'in-back' : 'in-unfold');
-    if (!force) sound.cue(backwards ? 'paper' : 'tear');
+  timers.forEach(clearTimeout);
+  timers = [];
+  sound.clear();
+  if (previous && !still()) {
+    const edge = direction * deckEl.offsetWidth;
+    // The incoming card is now current; the outgoing card remains visible during the turn.
+    previous.classList.add('adjacent');
+    settle(card, previous, -edge, offset + edge, 0);
+    if (sound.enabled) {
+      sound.cue(direction < 0 ? 'paper' : 'tear');
+      slideCues(card, s.type, i === els.length - 1, (ms, fn) => timers.push(setTimeout(fn, ms)), sound.cue);
+    }
   }
-  const start = () => {
-    if (sequence !== playback) return;
-    card.classList.add('on');
-    play(card, sequence, s, i === els.length - 1, motion);
-  };
-  if (motion) requestAnimationFrame(() => requestAnimationFrame(start));
-  else start();
   if (user) {
     try { history.replaceState(null, '', '#s=' + (i + 1)); } catch {}
   }
   updateControls();
+}
+
+function swipeFeedback() {
+  if (still()) return;
+  if (typeof navigator.vibrate === 'function') navigator.vibrate(8);
+  else if (/iPhone/.test(navigator.userAgent)) $('#swipe-feedback-label').click();
+}
+
+function wireSwipe() {
+  const interactive = 'a,button,input,label,select,textarea';
+  const reset = () => {
+    if (!gesture) return;
+    const {adjacent, edge, offset} = gesture;
+    gesture = null;
+    clearMovement();
+    if (offset && !still()) settle(els[cur], adjacent, edge, offset, 0);
+  };
+  vp.addEventListener('pointerdown', event => {
+    if (!bootScreen.hidden || !event.isPrimary || event.button !== 0 || event.target.closest(interactive)) return;
+    clearMovement();
+    gesture = {id: event.pointerId, x: event.clientX, y: event.clientY,
+      width: vp.clientWidth, time: event.timeStamp, axis: '', offset: 0, edge: 0, adjacent: null};
+    vp.setPointerCapture(event.pointerId);
+  });
+  vp.addEventListener('pointermove', event => {
+    if (gesture?.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x, dy = event.clientY - gesture.y;
+    if (!gesture.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 8) {
+      gesture.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (gesture.axis !== 'x' || still()) return;
+    const direction = dx <= 0 ? 1 : -1;
+    const adjacent = els[cur + direction];
+    const edge = direction * deckEl.offsetWidth;
+    const drag = Math.max(-1, Math.min(1, dx / gesture.width)) * deckEl.offsetWidth;
+    const offset = adjacent ? drag : drag * .21;
+    if (gesture.adjacent && gesture.adjacent !== adjacent) clearMovement();
+    Object.assign(gesture, {adjacent, edge, offset});
+    place(els[cur], adjacent, edge, offset);
+  });
+  vp.addEventListener('pointerup', event => {
+    if (gesture?.id !== event.pointerId) return;
+    const {x, y, width, time, axis, offset} = gesture;
+    const dx = event.clientX - x, dy = event.clientY - y;
+    const direction = dx < 0 ? 1 : -1;
+    const threshold = event.timeStamp - time < 260 ? 36 : width * .23;
+    if (axis !== 'y' && Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) && els[cur + direction]) {
+      swipeFeedback();
+      go(cur + direction, {user: true, offset});
+    } else if (Math.abs(dx) < 8 && Math.abs(dy) < 8 && !axis) {
+      gesture = null;
+      const bounds = vp.getBoundingClientRect();
+      go(cur + ((event.clientX - bounds.left) / bounds.width < .3 ? -1 : 1), {user: true});
+    } else reset();
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    vp.addEventListener(type, event => { if (gesture?.id === event.pointerId) reset(); });
+  }
+  reducedMotion.addEventListener('change', () => {
+    if (still()) clearMovement();
+    document.documentElement.classList.toggle('still', still());
+  });
 }
 
 function fit() {
@@ -241,7 +336,8 @@ function updateSound() {
 }
 
 function startPresentation(index) {
-  go(index, {animate: false});
+  go(index);
+  if (cur === 0) els[0].classList.add('is-opening');
   if (!sound.enabled) return;
   const controls = [deckEl, rail, $('#controls'), $('#side')];
   controls.forEach(el => { el.inert = true; });
@@ -253,7 +349,6 @@ function startPresentation(index) {
     controls.forEach(el => { el.inert = false; });
     sound.setEnabled(!silent, !silent);
     updateSound();
-    go(index, {animate: !silent, force: true});
     if (!silent) {
       sound.cue('boot');
       setTimeout(() => { if (sound.enabled && !sound.running) showStatus(L.soundBlocked); }, 800);
@@ -297,29 +392,14 @@ function wire() {
     if (event.target.closest('[data-set-download]')) window.exportCards?.setDownload();
     if (event.target.closest('[data-set-copy]')) window.exportCards?.setCopy();
   });
-  let start;
-  deckEl.addEventListener('pointerdown', event => {
-    if (event.isPrimary && event.button === 0 && !event.target.closest('a,button')) start = event;
-  });
-  deckEl.addEventListener('pointerup', event => {
-    if (!start || !event.isPrimary) return;
-    const dx = event.clientX - start.clientX, dy = event.clientY - start.clientY;
-    start = null;
-    if (event.target.closest('a,button')) return;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) navigate(cur + (dx < 0 ? 1 : -1));
-    else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
-      const bounds = deckEl.getBoundingClientRect();
-      navigate(cur + ((event.clientX - bounds.left) / bounds.width < .3 ? -1 : 1));
-    }
-  });
-  deckEl.addEventListener('pointercancel', () => { start = null; });
+  wireSwipe();
   new ResizeObserver(fit).observe(stage);
 }
 
 async function boot() {
   document.body.classList.toggle('png', PNG);
   document.body.classList.toggle('paper', data.theme === 'paper');
-  document.documentElement.classList.toggle('still', STILL);
+  document.documentElement.classList.toggle('still', still());
   save.textContent = L.save;
   $('#list-open').textContent = L.list;
   $('#boot-start').textContent = L.start;

@@ -8,12 +8,13 @@ import html
 import json
 import math
 from pathlib import Path
-import random
 import re
 import sys
 
 from collect import write_private
 
+
+__version__ = '0.2.2'
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
@@ -23,71 +24,73 @@ SCRIPT = re.compile(r'<script src="([\w.-]+)"></script>')
 
 COPY = {
     'ru': {
-        'cover': 'Мой год с AI', 'you': 'Твой год', 'promise': 'Это твой год с AI',
-        'example': 'вымышленный пример', 'open': 'Смотреть год', 'surprise': 'Число года',
-        'months': 'Год по месяцам', 'heat': 'Ритм недели', 'streak': 'Серия и длинный день',
-        'models': 'Твои модели', 'tools': 'Твои инструменты', 'projects': 'Твои проекты',
-        'files': 'С чем ты работал', 'quarters': 'Как изменился год', 'persona': 'Архетип года',
-        'memory': 'Что осталось с тобой', 'share': 'Твой год в карточке', 'next': 'Что дальше',
+        'cover': 'мой год с AI', 'you': 'твой год',
+        'example': 'пример · выдуманный человек', 'open': 'смотреть год', 'surprise': 'число года',
+        'months': 'год по месяцам', 'heat': 'ритм недели', 'streak': 'серия и длинный день',
+        'models': 'твои модели', 'tools': 'твои инструменты', 'projects': 'твои проекты',
+        'files': 'с чем ты работал', 'quarters': 'как изменился год', 'persona': 'архетип года',
+        'memory': 'что осталось с тобой', 'share': 'твой год в карточке', 'next': 'что дальше',
         'prompts': 'запросов', 'days': 'дней с AI', 'sessions': 'сессий',
-        'months_note': 'Точка – месяц вне охвата. Подчёркивание – 0 запросов.',
-        'empty': 'В доступных логах записей нет.',
-        'no_data': 'Нет данных', 'day_names': 'пн вт ср чт пт сб вс',
-        'heat_note': 'Запросы по местному времени. Точка – 0 запросов.',
-        'peak': 'Пиковый час', 'peak_day': 'Самый активный день недели',
-        'streak_days': 'Дней подряд', 'longest': 'Самый длинный день',
-        'busiest': 'Максимум запросов за день', 'hours': 'ч', 'est': 'Активное время по интервалам из логов, оценка.',
-        'model_note': 'Доли среди ответов в доступных логах.',
-        'tool_note': 'Вызовы инструментов. MCP-серверы выделены отдельно.',
-        'project_note': 'Возврат – каждая следующая сессия в той же рабочей папке.',
-        'project': 'Проект {letter}', 'returns': 'возвратов', 'return_count': 'Возвратов за период',
-        'extension': 'Расширения', 'language': 'Языки файлов', 'file_names': 'Имена файлов',
-        'work_note': 'По операциям создания и изменения файлов, найденным в логах.',
-        'git_note': 'Коммиты в выбранных локальных репозиториях',
-        'first': 'Первая четверть', 'last': 'Последняя четверть',
-        'quarter_note': 'Четверти выбранного периода по календарным дням.',
-        'night': 'Запросы с 22:00 до 05:00', 'changes': 'Создано и изменено файлов',
-        'writing': 'Изменения документов и таблиц', 'mcp': 'Вызовы через MCP',
-        'versions': 'Модели в логах', 'basis': 'Игровая метка по ритму и составу работы.',
-        'missing_memory': 'Вспомни один момент, когда AI поменял ход конкретной задачи.',
-        'memory_prompt': 'Что ты тогда сделал по-другому?', 'share_cta': 'Поделиться картинкой',
-        'next_text': 'Какой приём этого года ты возьмёшь в следующий?',
+        'months_note': 'точка – месяц вне охвата. Подчёркивание – 0 запросов.',
+        'empty': 'в доступных логах записей нет.',
+        'no_data': 'нет данных', 'day_names': 'пн вт ср чт пт сб вс',
+        'heat_note': 'запросы по местному времени. Точка – 0 запросов.',
+        'peak': 'пиковый час', 'peak_day': 'самый активный день недели',
+        'streak_days': 'дней подряд', 'longest': 'самый длинный день',
+        'busiest': 'максимум запросов за день', 'hours': 'ч', 'est': 'активное время по интервалам из логов, оценка.',
+        'model_note': 'доли среди ответов в доступных логах.',
+        'tool_note': 'вызовы инструментов. MCP-серверы выделены отдельно.',
+        'project_note': 'возврат – каждая следующая сессия в той же рабочей папке.',
+        'project': 'проект {letter}', 'returns': 'возвратов', 'return_count': 'возвратов за период', 'one_project': 'возвраты в один проект',
+        'extension': 'расширения', 'language': 'языки файлов', 'file_names': 'имена файлов',
+        'work_note': 'по операциям создания и изменения файлов, найденным в логах.',
+        'git_note': 'коммиты в выбранных локальных репозиториях',
+        'first': 'первая четверть', 'last': 'последняя четверть',
+        'quarter_note': 'четверти выбранного периода по календарным дням.',
+        'night': 'запросы с 22:00 до 05:00', 'changes': 'создано и изменено файлов',
+        'writing': 'изменения документов и таблиц', 'mcp': 'вызовы через MCP',
+        'versions': 'модели в логах', 'basis': 'игровая метка по ритму и составу работы.',
+        'missing_memory': 'вспомни один момент, когда AI поменял ход конкретной задачи.',
+        'memory_prompt': 'что ты тогда сделал по-другому?', 'share_cta': 'поделиться картинкой',
+        'next_text': 'какой приём этого года ты возьмёшь в следующий?',
+        'caption': 'мой год с AI · {archetype}. Собрано в AI Mindset Wrapped',
         'credit': 'собрано AI Mindset Wrapped', 'signature': 'AI Mindset Wrapped',
-        'conference': 'Конференция «/рефлексия»', 'lab': 'Мини-лаба «Мой 2026 {итоги}»',
+        'conference': 'конференция «/рефлексия»', 'lab': 'мини-лаба «Мой 2026 {итоги}»',
         'coverage': '{files_read}/{files_total} файлов · {first} → {last}',
         'source': '{kind} · {files_read}/{files_total} файлов · {sessions} сессий',
     },
     'en': {
-        'cover': 'My year with AI', 'you': 'Your year', 'promise': 'This is your year with AI',
-        'example': 'fictional example', 'open': 'Start your year', 'surprise': 'Number of the year',
-        'months': 'Year by month', 'heat': 'Weekly rhythm', 'streak': 'Streak and longest day',
-        'models': 'Your models', 'tools': 'Your tools', 'projects': 'Your projects',
-        'files': 'What you worked on', 'quarters': 'How your year changed', 'persona': 'Your archetype',
-        'memory': 'What stayed with you', 'share': 'Your year on a card', 'next': 'What’s next',
+        'cover': 'my year with AI', 'you': 'your year',
+        'example': 'example · fictional person', 'open': 'start your year', 'surprise': 'number of the year',
+        'months': 'year by month', 'heat': 'weekly rhythm', 'streak': 'streak and longest day',
+        'models': 'your models', 'tools': 'your tools', 'projects': 'your projects',
+        'files': 'what you worked on', 'quarters': 'how your year changed', 'persona': 'your archetype',
+        'memory': 'what stayed with you', 'share': 'your year on a card', 'next': 'what’s next',
         'prompts': 'prompts', 'days': 'days with AI', 'sessions': 'sessions',
-        'months_note': 'A dot marks a month outside coverage. An underscore marks 0 prompts.',
-        'empty': 'No records in the available logs.',
-        'no_data': 'No data', 'day_names': 'Mon Tue Wed Thu Fri Sat Sun',
-        'heat_note': 'Prompts in local time. A dot represents 0 prompts.',
-        'peak': 'Peak hour', 'peak_day': 'Busiest weekday',
-        'streak_days': 'Days in a row', 'longest': 'Longest day',
-        'busiest': 'Most prompts in a day', 'hours': 'h', 'est': 'Active time estimated from logged intervals.',
-        'model_note': 'Shares of replies in the available logs.',
-        'tool_note': 'Tool calls, with MCP servers listed separately.',
-        'project_note': 'Each session after the first in the same folder counts as a return.',
-        'project': 'Project {letter}', 'returns': 'returns', 'return_count': 'Returns in the period',
-        'extension': 'File extensions', 'language': 'File languages', 'file_names': 'File names',
-        'work_note': 'Based on file creation and edit operations recorded in the logs.',
-        'git_note': 'Commits in the selected local repositories',
-        'first': 'First quarter', 'last': 'Last quarter',
-        'quarter_note': 'Quarters of the selected period, measured in calendar days.',
-        'night': 'Prompts from 22:00 to 05:00', 'changes': 'Files created and modified',
-        'writing': 'Document and spreadsheet edits', 'mcp': 'Calls through MCP',
-        'versions': 'Models in the logs', 'basis': 'A playful label based on your rhythm and work.',
-        'missing_memory': 'Think of one moment when AI changed the course of a particular task.',
-        'memory_prompt': 'What did you do differently?', 'share_cta': 'Share image',
-        'next_text': 'Which habit from this year will you take into the next?',
-        'credit': 'Made with AI Mindset Wrapped', 'signature': 'AI Mindset Wrapped',
+        'months_note': 'a dot marks a month outside coverage. An underscore marks 0 prompts.',
+        'empty': 'no records in the available logs.',
+        'no_data': 'no data', 'day_names': 'mon tue wed thu fri sat sun',
+        'heat_note': 'prompts in local time. A dot represents 0 prompts.',
+        'peak': 'peak hour', 'peak_day': 'busiest weekday',
+        'streak_days': 'days in a row', 'longest': 'longest day',
+        'busiest': 'most prompts in a day', 'hours': 'h', 'est': 'active time estimated from logged intervals.',
+        'model_note': 'shares of replies in the available logs.',
+        'tool_note': 'tool calls, with MCP servers listed separately.',
+        'project_note': 'each session after the first in the same folder counts as a return.',
+        'project': 'project {letter}', 'returns': 'returns', 'return_count': 'returns in the period', 'one_project': 'returns to one project',
+        'extension': 'file extensions', 'language': 'file languages', 'file_names': 'file names',
+        'work_note': 'based on file creation and edit operations recorded in the logs.',
+        'git_note': 'commits in the selected local repositories',
+        'first': 'first quarter', 'last': 'last quarter',
+        'quarter_note': 'quarters of the selected period, measured in calendar days.',
+        'night': 'prompts from 22:00 to 05:00', 'changes': 'files created and modified',
+        'writing': 'document and spreadsheet edits', 'mcp': 'calls through MCP',
+        'versions': 'models in the logs', 'basis': 'a playful label based on your rhythm and work.',
+        'missing_memory': 'think of one moment when AI changed the course of a particular task.',
+        'memory_prompt': 'what did you do differently?', 'share_cta': 'share image',
+        'next_text': 'which habit from this year will you take into the next?',
+        'caption': 'my year with AI · {archetype}. Made with AI Mindset Wrapped',
+        'credit': 'made with AI Mindset Wrapped', 'signature': 'AI Mindset Wrapped',
         'conference': '“/reflection” conference', 'lab': '“My 2026 {recap}” mini-lab',
         'coverage': '{files_read}/{files_total} files · {first} → {last}',
         'source': '{kind} · {files_read}/{files_total} files · {sessions} sessions',
@@ -96,43 +99,43 @@ COPY = {
 
 TONE = {
     'ru': {
-        'warm': ('Столько запросов ты оставил в доступной истории.', 'Столько раз ты снова открывал работу в одном проекте.',
-                 'У этой работы был свой ритм. Вот где он виден.'),
-        'dry': ('Запросы в доступных журналах.', 'Число повторных сессий в одном проекте.',
-                'Три показателя за период.'),
-        'roast': ('Похоже, «ещё один вопрос» повторялся весь год.', 'Похоже, у одного проекта был абонемент на возвращения.',
-                  'Три улики. Все из твоих же логов.'),
+        'warm': ('столько запросов ты оставил в доступной истории.', 'столько раз ты снова открывал работу в одном проекте.',
+                 'у этой работы был свой ритм. Вот где он виден.'),
+        'dry': ('запросы в доступных журналах.', 'число повторных сессий в одном проекте.',
+                'три показателя за период.'),
+        'roast': ('похоже, «ещё один вопрос» повторялся весь год.', 'похоже, у одного проекта был абонемент на возвращения.',
+                  'три улики. Все из твоих же логов.'),
     },
     'en': {
-        'warm': ('This many prompts are visible in your history.', 'This many times you picked up work in one project again.',
-                 'Your work found a rhythm. Here’s where it shows.'),
-        'dry': ('Prompts in the available logs.', 'Repeat sessions in a single project.',
-                'Three metrics for the selected period.'),
-        'roast': ('Apparently “one more question” lasted all year.', 'One project seems to have had a return ticket.',
-                  'Three clues, straight from your own logs.'),
+        'warm': ('this many prompts are visible in your history.', 'this many times you picked up work in one project again.',
+                 'your work found a rhythm. Here’s where it shows.'),
+        'dry': ('prompts in the available logs.', 'repeat sessions in a single project.',
+                'three metrics for the selected period.'),
+        'roast': ('apparently “one more question” lasted all year.', 'one project seems to have had a return ticket.',
+                  'three clues, straight from your own logs.'),
     },
 }
 
 ARCHETYPES = {
-    'night': ('Ночной исследователь', 'Night researcher'),
-    'builder': ('Сборщик систем', 'System builder'),
-    'editor': ('Редактор смыслов', 'Editorial explorer'),
-    'connector': ('Связующий', 'Connector'),
-    'regular': ('Практик', 'Steady practitioner'),
-    'observer': ('Наблюдатель', 'Observer'),
+    'night': ('ночной исследователь', 'night researcher'),
+    'builder': ('сборщик систем', 'system builder'),
+    'editor': ('редактор смыслов', 'editorial explorer'),
+    'connector': ('связующий', 'connector'),
+    'regular': ('практик', 'steady practitioner'),
+    'observer': ('наблюдатель', 'observer'),
 }
 
 GAPS = {
-    'malformed_rows': ('Строк с ошибкой чтения', 'Unreadable rows'),
-    'unreadable_files': ('Файлов прочитано частично или недоступно', 'Partly read or inaccessible files'),
-    'zstd_missing_files': ('Сжатых файлов пропущено без zstd', 'Compressed files skipped without zstd'),
-    'duplicate_files': ('Дубликатов сессий пропущено', 'Duplicate session files skipped'),
-    'missing_claude-code_logs': ('Локальные логи Claude Code отсутствуют.', 'No local Claude Code logs found.'),
-    'missing_codex_logs': ('Локальные логи Codex отсутствуют.', 'No local Codex logs found.'),
-    'history_only_prompts': ('Запросов восстановлено из истории Claude Code', 'Prompts recovered from Claude Code history'),
-    'history_only_sessions': ('Сессий с запросами из истории Claude Code', 'Sessions recovered from Claude Code history'),
-    'unlogged_activity': ('Произвольные правки могут отсутствовать в логах.', 'Some edits may be absent from the logs.'),
-    'git_unreadable_roots': ('Репозиториев Git пропущено', 'Git repositories skipped'),
+    'malformed_rows': ('строк с ошибкой чтения', 'unreadable rows'),
+    'unreadable_files': ('файлов прочитано частично или недоступно', 'partly read or inaccessible files'),
+    'zstd_missing_files': ('сжатых файлов пропущено без zstd', 'compressed files skipped without zstd'),
+    'duplicate_files': ('дубликатов сессий пропущено', 'duplicate session files skipped'),
+    'missing_claude-code_logs': ('локальные логи Claude Code отсутствуют.', 'no local Claude Code logs found.'),
+    'missing_codex_logs': ('локальные логи Codex отсутствуют.', 'no local Codex logs found.'),
+    'history_only_prompts': ('запросов восстановлено из истории Claude Code', 'prompts recovered from Claude Code history'),
+    'history_only_sessions': ('сессий с запросами из истории Claude Code', 'sessions recovered from Claude Code history'),
+    'unlogged_activity': ('произвольные правки могут отсутствовать в логах.', 'some edits may be absent from the logs.'),
+    'git_unreadable_roots': ('репозиториев Git пропущено', 'git repositories skipped'),
 }
 
 
@@ -218,31 +221,61 @@ def archetype(totals, streak, heat, extensions, models, copy, lang):
     }
     bases = [fact(copy['night'], f'{night:.0%}' if totals['prompts'] else copy['no_data']),
              fact(copy['streak_days'], fmt(streak)), fact(*work[selected])]
-    return ARCHETYPES[selected][lang == 'en'], bases
+    return selected, ARCHETYPES[selected][lang == 'en'], bases
 
 
-def glyphs(name, totals, year):
-    material = [name, year, *(totals.get(key, 0) for key in ('prompts', 'days', 'sessions'))]
-    rng = random.Random(int.from_bytes(hashlib.sha256(json.dumps(material).encode()).digest(), 'big'))
-    spin, warp, bands = rng.uniform(-.62, .62), rng.uniform(2.5, 5), rng.randint(2, 4)
-    center_x, center_y = rng.uniform(-.16, .16), rng.uniform(-.10, .10)
-    rows = []
-    for y in range(24):
-        row = ''
-        for x in range(48):
-            u, v = (x - 23.5) / 22 - center_x, (y - 11.5) / 10 - center_y
-            p, q = u * math.cos(spin) - v * math.sin(spin), u * math.sin(spin) + v * math.cos(spin)
-            theta = math.atan2(q, p)
-            radius = math.hypot(p, q) + .09 * math.sin(warp * theta + spin * 5)
-            echo = abs(math.sin((radius * bands + .13 * math.cos(2 * theta)) * math.pi))
-            if .26 < radius < .98 and echo < .66:
-                row += rng.choice('=+#' if echo < .24 else ':/+')
-            elif rng.random() < .045 or (radius < .26 and (x + y) % 4 == 0):
-                row += '·'
-            else:
-                row += ' '
-        rows.append(row)
-    return rows
+def glyphs(archetype_key, name, totals, year):
+    """Plot each archetype on a fixed grid of monospaced characters."""
+    width, height = 47, 21
+    grid = [[' '] * width for _ in range(height)]
+    seed = hashlib.sha256(f"{name}/{year}/{totals['prompts']}".encode()).digest()
+
+    def stroke(point, count=120):
+        for i in range(count + 1):
+            px, py = point(i / count)
+            x, y = round(px + width // 2), round(py + height // 2)
+            if 0 <= x < width and 0 <= y < height:
+                grid[y][x] = '+≡×#'[seed[(x + y * 3) % len(seed)] % 4]
+
+    def line(x1, y1, x2, y2):
+        stroke(lambda t: (x1 + (x2 - x1) * t, y1 + (y2 - y1) * t), 48)
+
+    if archetype_key == 'night':
+        for tilt in (-.30, .30):
+            stroke(lambda t: (19 * math.cos(math.tau * t),
+                              5 * math.sin(math.tau * t) + 19 * tilt * math.cos(math.tau * t)))
+        stroke(lambda t: (4.8 * math.cos(math.tau * t), 2.8 * math.sin(math.tau * t)))
+        grid[10][23] = '✦'
+    elif archetype_key == 'builder':
+        for i in range(5):
+            x = i * 4
+            line(-16 + x, -4 - i, x, i - 4)
+            line(x, -8 + i, -16 + x, i - 4)
+            line(-16 + x, i - 4, -16 + x, i + 4)
+            line(x, -i, x, 8 - i)
+        for y in range(-4, 5, 2):
+            line(-16, y, 0, y + 4)
+            line(0, y + 4, 16, y)
+    elif archetype_key == 'editor':
+        for offset in (-4.2, 0, 4.2):
+            stroke(lambda t: (40 * t - 20, offset + 4.4 * math.sin(math.tau * t - 2.4)))
+    elif archetype_key == 'connector':
+        for center in (-10, 10):
+            stroke(lambda t: (center + 11.5 * math.cos(math.tau * t), 6.6 * math.sin(math.tau * t)))
+        line(-10, 0, 10, 0)
+        grid[10][13] = grid[10][33] = '✦'
+    elif archetype_key == 'regular':
+        for i in range(6):
+            x, y = -20 + 7 * i, 7 - 3 * i
+            line(x, y, x + 7, y)
+            if i < 5:
+                line(x + 7, y, x + 7, y - 3)
+    else:
+        stroke(lambda t: (21 * t * math.cos(5.5 * math.pi * t),
+                          10 * t * math.sin(5.5 * math.pi * t)), 240)
+        grid[10][23] = '✦'
+
+    return [''.join(row) for row in grid]
 
 
 def fact(title, value='', text=''):
@@ -288,12 +321,12 @@ def deck(data, story, lang, accent, theme, tone, credit, show_names=False):
     year = period['until'][:4]
     label = year if period['since'][:4] == year else f"{period['since'][:4]}–{year}"
     name = short(data.get('name') or copy['you'], 44)
-    art = glyphs(name, totals, year)
     window = f"{period['since']} / {period['until']}"
     heat = data['heatmap']
     streak = data['streak']
     models, extensions = data['models'], data.get('extensions', [])
-    archetype_name, bases = archetype(totals, streak['days'], heat, extensions, models, copy, lang)
+    archetype_key, archetype_name, bases = archetype(totals, streak['days'], heat, extensions, models, copy, lang)
+    art = glyphs(archetype_key, name, totals, year)
     days = copy['day_names'].split()
     weekdays = data.get('weekdays', [sum(row) for row in heat])
     peak_day = days[weekdays.index(max(weekdays))] if any(weekdays) else copy['no_data']
@@ -322,13 +355,20 @@ def deck(data, story, lang, accent, theme, tone, credit, show_names=False):
             'stats': [[row['prompts'], copy['prompts']], [row['days'], copy['days']]] if row else [],
         })
     share_stats = [[totals['days'], copy['days']], [totals['prompts'], copy['prompts']]]
+    fictional = copy['example'] if data.get('fictional') is True else ''
+    number = best_return or totals['prompts']
+    number_label = (copy['one_project'] if best_return
+                    else prompts_label(number, lang))
+    stickers = [[totals['days'], copy['days']], [totals['sessions'], copy['sessions']]]
+    if best_return:
+        stickers.insert(0, [totals['prompts'], prompts_label(totals['prompts'], lang)])
     slides = [
         slide(copy, 'cover', 'cover', name=name, sub=f"{copy['cover']} · {label}", art=art,
-              example=copy['example'] if data.get('fictional') is True else '', promise=copy['promise'],
-              scale=f"{fmt(totals['prompts'])} {prompts_label(totals['prompts'], lang)}", cta=copy['open']),
-        slide(copy, 'surprise', 'big', number=best_return or totals['prompts'],
+              example=fictional, number=number, number_label=number_label,
+              number_title=copy['surprise'], stickers=stickers, cta=copy['open']),
+        slide(copy, 'surprise', 'big', number=number,
               text=(returns_caption if best_return else prompt_caption) if totals['prompts'] or best_return else copy['empty'],
-              note=window, art=art[7:16]),
+              note=window),
         slide(copy, 'months', 'metrics', values=months, note=copy['months_note'],
               stats=share_stats, git=git['months'] if git else None,
               git_note=f"{fmt(git['commits'])} · {copy['git_note']}" if git else ''),
@@ -358,10 +398,10 @@ def deck(data, story, lang, accent, theme, tone, credit, show_names=False):
               note=copy['work_note']),
         slide(copy, 'quarters', 'quarters', rows=quarter_rows, note=copy['quarter_note']),
         slide(copy, 'persona', 'persona', head=archetype_name, text=persona_caption, entries=bases,
-              note=copy['basis'], art=art[10:18]),
+              note=copy['basis'], art=art),
         slide(copy, 'memory', 'memory', cards=story, text=copy['missing_memory'], note=copy['memory_prompt'], art=art[8:19]),
-        slide(copy, 'share', 'share', name=name, persona=archetype_name, art=art[3:20],
-              example=copy['example'] if data.get('fictional') is True else '', sub=f"{copy['cover']} · {label}",
+        slide(copy, 'share', 'share', name=name, persona=archetype_name, art=art,
+              example=fictional, sub=f"{copy['cover']} · {label}",
               stats=share_stats, cta=copy['share_cta']),
         slide(copy, 'next', 'next', text=copy['next_text'], art=art[6:16], items=[
             {'title': copy['conference'], 'date': '15.12',
@@ -388,7 +428,7 @@ def deck(data, story, lang, accent, theme, tone, credit, show_names=False):
             description = GAPS[key][lang == 'en']
             details.append(description if description.endswith('.') else f'{description} · {value}')
     return {
-        'title': f"{name} · {copy['cover']} {label}", 'lang': lang, 'theme': theme, 'accent': accent,
+        'title': f"{name} · {copy['cover']} {label}", 'version': __version__, 'lang': lang, 'theme': theme, 'accent': accent,
         'label': label, 'credit': credit or '', 'slides': slides,
         'empty': copy['empty'], 'noData': copy['no_data'], 'names': visible_names,
         'coverage': {'summary': copy['coverage'].format(first=cov['first_day'] or copy['no_data'],
@@ -417,6 +457,7 @@ def make_html(data):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version', action='version', version=__version__)
     parser.add_argument('wrapped', nargs='?', type=Path)
     parser.add_argument('story', nargs='?', type=Path)
     parser.add_argument('--demo', action='store_true')
@@ -449,7 +490,11 @@ def main(argv=None):
         if not re.fullmatch(r'https?://[^\s]+', args.share_url):
             raise ValueError('--share-url must be an http or https address')
         payload['shareUrl'] = args.share_url
-        payload['caption'] = f"Мой год с AI · {next(s['persona'] for s in payload['slides'] if s['id'] == 'share')}. Собрано skill AI Mindset Wrapped: https://wrapped.lab.aimindset.org/make/?utm_source=telegram&utm_medium=comment&utm_campaign=wrapped-2026&utm_content=share"
+        copy = COPY[args.lang]
+        shared = next(s for s in payload['slides'] if s['id'] == 'share')
+        caption = copy['caption'].format(archetype=shared['persona'])
+        payload['caption'] = ' · '.join(filter(None, (shared['example'], caption,
+            'https://wrapped.lab.aimindset.org/make/?utm_source=telegram&utm_medium=comment&utm_campaign=wrapped-2026&utm_content=share')))
         if args.cards:
             args.o = args.cards / args.o.name
         write_private(args.o, make_html(payload))

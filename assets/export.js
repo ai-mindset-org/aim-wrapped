@@ -29,7 +29,7 @@
     const square = format === 'square';
     const height = square ? 450 : 800;
     const outputHeight = square ? 1080 : 1920;
-    card.classList.add('cur', 'on');
+    card.classList.add('cur');
     if (square) card.classList.add('square');
     card.querySelectorAll('[data-count]').forEach(node => { node.textContent = fmt(+node.dataset.count); });
     card.querySelectorAll('button').forEach(button => button.remove());
@@ -139,30 +139,36 @@
   }
 
   const defaults = ['share', 'cover', 'surprise', 'persona'].map(id => data.slides.findIndex(s => s.id === id));
-  let selected = [...defaults], bundle;
+  const selected = [...defaults];
+  let bundle;
   function prepareBundle() {
     const indices = [...selected];
-    const entry = {}; bundle = entry;
+    const entry = {};
+    bundle = entry;
     entry.pending = (async () => {
-      const files = [file(await collage(indices), 'aim-wrapped-set.png')];
-      for (const index of indices) files.push(file(await png(index, 'story', false), name(index, 'story')));
-      entry.files = files;
-    })().catch(() => { if (bundle === entry) bundle = null; });
+      const cards = [];
+      for (const index of indices) cards.push(file(await png(index, 'story'), name(index, 'story')));
+      entry.files = [file(await collage(cards), 'aim-wrapped-set.png'), ...cards];
+      return entry.files;
+    })().catch(() => {
+      if (bundle === entry) bundle = null;
+      return null;
+    });
+    return entry;
   }
   const caption = data.caption;
-  async function collage(indices = selected) {
+  async function collage(cards) {
     const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1350;
     const ctx = canvas.getContext('2d');
     const paper = data.theme === 'paper';
-    ctx.fillStyle = paper ? '#f6f2e8' : '#070707'; ctx.fillRect(0,0,1080,1350);
-    ctx.fillStyle = paper ? '#13120f' : '#f0efe9';
+    ctx.fillStyle = paper ? '#fbf7ed' : '#070707'; ctx.fillRect(0,0,1080,1350);
+    ctx.fillStyle = paper ? '#15140f' : '#f0efe9';
     await document.fonts.ready;
     const height = 1238, gap = 18, largeWidth = height * 9 / 16;
     const smallHeight = (height - gap * 2) / 3, smallWidth = smallHeight * 9 / 16;
     const left = (canvas.width - largeWidth - 20 - smallWidth) / 2;
-    for (let i=0;i<4;i++) {
-      const blob = await png(indices[i], 'story', false);
-      const url = URL.createObjectURL(blob), img = new Image();
+    for (const [i, card] of cards.entries()) {
+      const url = URL.createObjectURL(card), img = new Image();
       try { await new Promise((resolve,reject) => { img.onload=resolve; img.onerror=reject; img.src=url; });
         if (i === 0) ctx.drawImage(img, left, 56, largeWidth, height);
         else ctx.drawImage(img, left + largeWidth + 20, 56 + (i - 1) * (smallHeight + gap), smallWidth, smallHeight);
@@ -174,27 +180,42 @@
     return await new Promise((resolve,reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('PNG encoding failed')), 'image/png'));
   }
   const file = (blob, filename) => new File([blob], filename, {type:'image/png'});
+  async function setImage() {
+    const files = await (bundle || prepareBundle()).pending;
+    if (!files) throw new Error('Collage could not be created');
+    return files[0];
+  }
   async function copyImage(make, filename) {
     try {
       const pending = make();
       try {
         if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error('Clipboard unavailable');
         await navigator.clipboard.write([new ClipboardItem({'image/png': pending})]);
-        status.textContent = 'Скопировано · вставь в комментарий: Cmd+V или Ctrl+V';
+        status.textContent = L.copied;
         showStatus(status.textContent);
-      } catch { download(await pending, filename); status.textContent = 'Буфер недоступен · PNG скачан'; showStatus(status.textContent); }
+      } catch { download(await pending, filename); status.textContent = L.copyFallback; showStatus(status.textContent); }
     } catch { status.textContent = L.failed; showStatus(L.failed); }
   }
-  async function setDownload() { try { download(await collage(), 'aim-wrapped-set.png'); status.textContent = L.done; } catch { status.textContent = L.failed; } }
-  function setCopy() { return copyImage(collage, 'aim-wrapped-set.png'); }
+  async function setDownload() {
+    status.textContent = L.busy;
+    try { download(await setImage(), 'aim-wrapped-set.png'); status.textContent = L.done; }
+    catch { status.textContent = L.failed; }
+  }
+  function setCopy() { return copyImage(setImage, 'aim-wrapped-set.png'); }
   async function shareSet() {
     status.textContent = L.busy;
     try {
-      const entry = bundle;
-      if (!entry?.files) { await entry?.pending; status.textContent = 'Набор готов · нажми ещё раз'; return; }
+      const entry = bundle || prepareBundle();
+      if (!entry.files) {
+        await entry.pending;
+        if (bundle === entry || !bundle) status.textContent = entry.files ? L.setReady : L.failed;
+        return;
+      }
       const files = entry.files;
-      if (navigator.share && navigator.canShare?.({files})) {
-        try { await navigator.share({files}); status.textContent = L.done; return; }
+      const collageOnly = [files[0]];
+      if (navigator.share && navigator.canShare?.({files: collageOnly})) {
+        const supported = navigator.canShare({files}) ? files : collageOnly;
+        try { await navigator.share({files: supported}); status.textContent = L.done; return; }
         catch (error) { if (error.name === 'AbortError') return; }
       }
       download(await zip(files.map(f => [f.name, f])), 'aim-wrapped-set.zip'); status.textContent = L.done;
@@ -213,10 +234,10 @@
   $('#list-close').setAttribute('aria-label', L.close);
   list.innerHTML = data.slides.map((s, i) => `<div class="list-row">
     <label><input type="checkbox" value="${i}"${s.id === 'memory' ? '' : ' checked'}> ${nn(i + 1)} · ${esc(s.title)}</label>
-    <span class="row-actions"><button type="button" data-png="${i}">${L.png}</button><button type="button" data-copy="${i}">Скопировать</button></span></div>`).join('');
+    <span class="row-actions"><button type="button" data-png="${i}">${L.png}</button><button type="button" data-copy="${i}">${L.setCopy}</button></span></div>`).join('');
   const slots = $('#set-slots');
   function updateSet() {
-    slots.innerHTML = selected.map((index, slot) => `<label>${slot+1} <select data-slot="${slot}" aria-label="Карточка ${slot+1}">${data.slides.map((slide, i) => `<option value="${i}"${i === index ? ' selected' : ''}>${nn(i+1)} · ${esc(slide.title)}</option>`).join('')}</select></label>`).join('');
+    slots.innerHTML = selected.map((index, slot) => `<label>${slot+1} <select data-slot="${slot}" aria-label="${L.slot} ${slot+1}">${data.slides.map((slide, i) => `<option value="${i}"${i === index ? ' selected' : ''}>${nn(i+1)} · ${esc(slide.title)}</option>`).join('')}</select></label>`).join('');
   }
   slots.onchange = event => {
     const slot = Number(event.target.dataset.slot), index = Number(event.target.value), old = selected.indexOf(index);
@@ -224,15 +245,19 @@
     selected[slot] = index; updateSet(); prepareBundle();
   };
   updateSet();
-  prepareBundle();
+  for (const [id, label] of Object.entries({
+    'set-title': L.set, 'set-privacy': L.setPrivacy, 'set-download': L.setDownload,
+    'set-copy': L.setCopy, 'set-share': L.setShare, 'caption-copy': L.copyCaption,
+    'comments-link': L.comments,
+  })) document.getElementById(id).textContent = label;
   $('#caption-text').textContent = caption;
   $('#comments-link').href = data.shareUrl;
   $('#comments-url').textContent = data.shareUrl;
-  $('#caption-copy').onclick = async () => { try { await navigator.clipboard.writeText(caption); status.textContent = 'Подпись скопирована'; } catch { status.textContent = 'Выдели и скопируй подпись выше'; } };
+  $('#caption-copy').onclick = async () => { try { await navigator.clipboard.writeText(caption); status.textContent = L.captionCopied; } catch { status.textContent = L.captionSelect; } };
   $('#set-download').onclick = setDownload;
   $('#set-copy').onclick = setCopy;
   $('#set-share').onclick = shareSet;
-  $('#list-open').onclick = () => { status.textContent = ''; dialog.showModal(); };
+  $('#list-open').onclick = () => { status.textContent = ''; dialog.showModal(); if (!bundle) prepareBundle(); };
   $('#list-close').onclick = () => dialog.close();
   $('#select-all').onclick = () => list.querySelectorAll('input').forEach(node => { node.checked = true; });
   $('#download-zip').onclick = () => run(checked(), true);
