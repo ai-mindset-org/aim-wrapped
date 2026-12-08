@@ -1,3 +1,4 @@
+import base64
 import json
 from pathlib import Path
 import re
@@ -86,7 +87,9 @@ class BuilderTests(unittest.TestCase):
         self.assertFalse(self.output.exists())
 
     def test_styles_accents_and_legacy_theme_aliases(self):
-        for style, fixed_accent in [('aim', None), ('terminal', '#7CFFB2'), ('blue', '#9fdcff'), ('paper', None)]:
+        cases = [('aim', None), ('terminal', '#7CFFB2'), ('blue', '#9fdcff'), ('paper', None),
+                 ('native', '#78cff0'), ('classic', '#D92027')]
+        for style, fixed_accent in cases:
             with self.subTest(style=style):
                 data = self.read_deck(self.build('--demo', '--style', style))
                 self.assertEqual(data['style'], style)
@@ -96,16 +99,18 @@ class BuilderTests(unittest.TestCase):
             with self.subTest(theme=theme):
                 self.assertEqual(self.read_deck(self.build('--demo', '--theme', theme)),
                                  self.read_deck(self.build('--demo', '--style', style)))
-        data = self.read_deck(self.build('--demo', '--profile', 'dev', '--theme', 'paper',
-                                         '--style', 'blue', '--accent', '#123ABC', '--tone', 'dry'))
-        self.assertEqual((data['style'], data['accent']), ('blue', '#123ABC'))
-        self.assertIn('за выбранный период', data['slides'][1]['text'])
+        for style in ('blue', 'native', 'classic'):
+            with self.subTest(override=style):
+                data = self.read_deck(self.build('--demo', '--profile', 'dev', '--theme', 'paper',
+                                                 '--style', style, '--accent', '#123ABC', '--tone', 'dry'))
+                self.assertEqual((data['style'], data['accent']), (style, '#123ABC'))
+                self.assertIn('за выбранный период', data['slides'][1]['text'])
 
     def test_profiles_choose_style_priority_and_archetype(self):
         cases = [
             ('mira', 'dev', 'terminal', 'коммиты', 'сборщик систем'),
-            ('lev', 'marketing', 'blue', 'тексты', 'редактор смыслов'),
-            ('taya', 'founder', 'aim', 'решения', 'связующий'),
+            ('lev', 'marketing', 'native', 'тексты', 'редактор смыслов'),
+            ('taya', 'founder', 'classic', 'решения', 'связующий'),
         ]
         for person, profile, style, first_metric, archetype in cases:
             with self.subTest(profile=profile):
@@ -120,6 +125,28 @@ class BuilderTests(unittest.TestCase):
         legacy = self.read_deck(self.build(MIRA / 'wrapped.json', '--profile', 'founder', '--theme', 'paper'))
         self.assertEqual(legacy['style'], 'paper')
         self.assertNotIn('profile', [card['id'] for card in legacy['slides']])
+
+    def test_new_styles_embed_their_own_offline_fonts(self):
+        fonts = ROOT / 'assets/fonts'
+        cases = [('native', 'manrope-', 'Manrope'), ('classic', 'golos-ui', "'Golos UI'")]
+        for style, prefix, family in cases:
+            with self.subTest(style=style):
+                self.read_deck(self.build('--demo', '--style', style))
+                html = self.output.read_text(encoding='utf-8')
+                css = re.search(r'<style>(.*?)</style>', html, re.S)[1]
+                urls = [next(filter(None, match)) for match in
+                        re.findall(r'''url\((?:"([^"]*)"|'([^']*)'|([^'"\)]+))\)''', css)]
+                self.assertTrue(all(url.startswith('data:') for url in urls))
+                embedded = {base64.b64decode(url.split(',', 1)[1])
+                            for url in urls if url.startswith('data:font/woff2;base64,')}
+                expected = {font.read_bytes() for font in fonts.glob(f'{prefix}*.woff2')}
+                self.assertTrue(expected)
+                self.assertTrue(expected.issubset(embedded))
+                other_prefix = 'golos-' if style == 'native' else 'manrope-'
+                self.assertTrue(embedded.isdisjoint(font.read_bytes()
+                                                    for font in fonts.glob(f'{other_prefix}*.woff2')))
+                self.assertIn(f'font-family: {family};', css)
+                self.assertIn(f'.th-{style}', css)
 
     def test_board_query_and_example_defaults_in_browser(self):
         chrome = next((p for name in ('chromium', 'chromium-browser', 'google-chrome')

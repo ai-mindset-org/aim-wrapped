@@ -14,7 +14,7 @@ import sys
 from collect import write_private
 
 
-__version__ = '0.3.0'
+__version__ = '0.4.0'
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
@@ -22,7 +22,8 @@ PALETTE = ('#D92027', '#7BE8BC', '#FFC46B', '#B4A3FF', '#67D4FF', '#F986B6', '#C
 LOCAL_URL = re.compile(r"url\(['\"]?(fonts/[\w.-]+)['\"]?\)")
 SCRIPT = re.compile(r'<script src="([\w.-]+)"></script>')
 THEME_STYLES = {'dark': 'aim', 'paper': 'paper'}
-STYLE_ACCENTS = {'terminal': '#7CFFB2', 'blue': '#9fdcff'}
+STYLE_ACCENTS = {'terminal': '#7CFFB2', 'blue': '#9fdcff', 'native': '#78cff0', 'classic': '#D92027'}
+STYLE_SHEETS = {'native': 'native.css', 'classic': 'classic.css'}
 PROFILES = {
     'dev': {
         'style': 'terminal', 'order': ('profile', 'projects', 'tools'),
@@ -32,14 +33,14 @@ PROFILES = {
                     'tool_calls': ('вызовы инструментов', 'tool calls')},
     },
     'marketing': {
-        'style': 'blue', 'order': ('profile', 'files', 'quarters'),
+        'style': 'native', 'order': ('profile', 'files', 'quarters'),
         'archetypes': ('editor', 'connector', 'regular', 'observer'),
         'title': ('тексты и кампании', 'texts and campaigns'),
         'metrics': {'texts': ('тексты', 'texts'), 'campaigns': ('кампании', 'campaigns'),
                     'channels': ('каналы', 'channels')},
     },
     'founder': {
-        'style': 'aim', 'order': ('profile', 'projects', 'quarters'),
+        'style': 'classic', 'order': ('profile', 'projects', 'quarters'),
         'archetypes': ('connector', 'builder', 'regular', 'observer'),
         'title': ('решения и встречи', 'decisions and meetings'),
         'metrics': {'decisions': ('решения', 'decisions'), 'meetings': ('встречи', 'meetings'),
@@ -523,6 +524,9 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
 def make_html(data):
     page = (ASSETS / 'index.html').read_text(encoding='utf-8')
     css = (ASSETS / 'wrapped.css').read_text(encoding='utf-8')
+    style_sheet = STYLE_SHEETS.get(data['style'])
+    if style_sheet:
+        css += '\n' + (ASSETS / style_sheet).read_text(encoding='utf-8')
 
     def font_url(match):
         encoded = base64.b64encode((ASSETS / match[1]).read_bytes()).decode('ascii')
@@ -547,7 +551,7 @@ def main(argv=None):
     parser.add_argument('--demo', action='store_true')
     parser.add_argument('--accent', help='hex color, e.g. #7BE8BC')
     parser.add_argument('--theme', choices=THEME_STYLES, help='legacy alias for --style aim or paper')
-    parser.add_argument('--style', choices=('aim', 'terminal', 'blue', 'paper'))
+    parser.add_argument('--style', choices=('aim', 'terminal', 'blue', 'paper', *STYLE_SHEETS))
     parser.add_argument('--profile', choices=PROFILES)
     parser.add_argument('--tone', choices=('warm', 'dry', 'roast'), default='warm')
     parser.add_argument('--lang', choices=('ru', 'en'), default='ru')

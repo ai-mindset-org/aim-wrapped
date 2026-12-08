@@ -47,6 +47,7 @@ const locale = {
 const $ = (selector, root = document) => root.querySelector(selector);
 const data = window.__WRAPPED__;
 const L = locale[data.lang];
+const usesGlyphs = data.style !== 'native' && data.style !== 'classic';
 const deckEl = $('#deck'), vp = $('#vp'), stage = $('.stage'), rail = $('#rail');
 const board = $('#board'), viewToggle = $('#view-toggle');
 const save = $('#save'), soundButton = $('#sound'), bootScreen = $('#boot-screen');
@@ -67,8 +68,8 @@ const count = (value, delay) => ` data-count="${value}" data-d="${delay}">${fmt(
 const head = title => `<h2 class="art-title"${A('up', 200)}>${esc(title)}</h2>`;
 const note = text => text ? `<p class="card-note"${A('up', 900)}>${esc(text)}</p>` : '';
 const empty = (text = data.empty) => `<p class="empty-note"${A('up', 350)}>${esc(text)}</p>`;
-const art = (rows, cls = '') => `<pre class="code-art ${cls}" aria-hidden="true">${rows.map((row, i) =>
-  `<span${A('wipe', 220 + i * 27)}>${esc(row).replace(/[+✦]/g, '<b>$&</b>')}</span>`).join('')}</pre>`;
+const art = (rows, cls = '') => usesGlyphs ? `<pre class="code-art ${cls}" aria-hidden="true">${rows.map((row, i) =>
+  `<span${A('wipe', 220 + i * 27)}>${esc(row).replace(/[+✦]/g, '<b>$&</b>')}</span>`).join('')}</pre>` : '';
 const stats = (items, delay = 400) => `<dl class="art-stats">${items.map(([value, label], i) =>
   `<div${A('up', delay + i * 120)}><dt>${esc(label)}</dt><dd${count(value, delay + i * 120 + 100)}</dd></div>`).join('')}</dl>`;
 const facts = entries => entries.length ? `<ul class="facts">${entries.map((row, i) =>
@@ -76,26 +77,38 @@ const facts = entries => entries.length ? `<ul class="facts">${entries.map((row,
     <b>${esc(row.value)}</b></li>`).join('')}</ul>` : empty();
 
 function chart(values, git) {
-  const cols = columns(values, '++', 12);
+  const cols = usesGlyphs ? columns(values, '++', 12) : null;
   const max = Math.max(0, ...values);
   const months = L.monthNames.split(' ');
-  return `<div class="glyph-chart" role="list" aria-label="${L.months}">${cols.map((col, i) => {
+  return `<div class="glyph-chart" role="list" aria-label="${L.months}">${values.map((value, i) => {
     const gitValues = Object.entries(git || {}).filter(([key]) => +key.slice(5) === i + 1);
     const gitCount = gitValues.reduce((sum, [, value]) => sum + value, 0);
-    return `<div class="glyph-column${max && values[i] === max ? ' peak' : ''}" role="listitem"
-      aria-label="${months[i]}: ${values[i] ?? L.missing}"${A('grow', 490 + i * 45)}>
-      <pre aria-hidden="true">${esc(col.join('\n'))}</pre><span aria-hidden="true">${months[i]}</span>
-      <b aria-hidden="true">${values[i] == null ? '·' : fmt(values[i])}</b>
+    const bar = cols ? `<pre aria-hidden="true">${esc(cols[i].join('\n'))}</pre>` :
+      `<div class="chart-track" aria-hidden="true"><i style="--level:${max ? value / max : 0}"></i></div>`;
+    return `<div class="glyph-column${max && value === max ? ' peak' : ''}" role="listitem"
+      aria-label="${months[i]}: ${value ?? L.missing}"${A('grow', 490 + i * 45)}>
+      ${bar}<span aria-hidden="true">${months[i]}</span>
+      <b aria-hidden="true">${value == null ? '·' : fmt(value)}</b>
       ${git ? `<small>${gitCount || '·'}</small>` : ''}</div>`;
   }).join('')}</div>`;
 }
 const T = {};
 const metainfo = s => `<div class="cover-meta"><span>${esc(s.sub)}</span>${s.example ? `<span>${esc(s.example)}</span>` : ''}</div>`;
-const portrait = (rows, stickers = []) => `<div class="portrait">
-  <pre class="portrait-code" aria-hidden="true">${rows.map((row, i) =>
-    `<span style="--row:${i}">${esc(row)}</span>`).join('')}</pre>
-  ${stickers.map(([value, label]) => `<div class="sticker"><b>${fmt(value)}</b><span>${esc(label)}</span></div>`).join('')}
-</div>`;
+const nativeVoxels = `<div class="native-voxels" aria-hidden="true">${'<i></i>'.repeat(7)}</div>`;
+function portrait(rows, stickers = []) {
+  let figure = '';
+  if (usesGlyphs) {
+    figure = `<pre class="portrait-code" aria-hidden="true">${rows.map((row, i) =>
+      `<span style="--row:${i}">${esc(row)}</span>`).join('')}</pre>`;
+  } else if (data.style === 'native') {
+    figure = nativeVoxels;
+  } else if (data.logo) {
+    figure = `<img class="classic-mark" alt="" src="${data.logo}">`;
+  }
+  const numbers = stickers.map(([value, label]) =>
+    `<div class="sticker"><b>${fmt(value)}</b><span>${esc(label)}</span></div>`).join('');
+  return figure || numbers ? `<div class="portrait">${figure}${numbers}</div>` : '';
+}
 
 T.cover = s => `${metainfo(s)}
   ${data.style === 'terminal' ? `<p class="terminal-prompt">$ wrapped --year ${esc(s.year)} <span aria-hidden="true"></span></p>` : ''}
@@ -120,7 +133,7 @@ T.heat = s => {
   const rows = s.heat.map((row, i) => `<div class="heat-row"${A('up', 435 + i * 72)}>
     <b>${esc(s.days[i])}</b><div>${row.map((n, hour) => {
       const level = Math.ceil(4 * Math.sqrt(n / max));
-      return `<i class="heat-${level}" title="${esc(s.days[i])} ${nn(hour)}:00 · ${n} ${L.prompts}" aria-label="${nn(hour)}:00 · ${n}">${marks[level]}</i>`;
+      return `<i class="heat-${level}" title="${esc(s.days[i])} ${nn(hour)}:00 · ${n} ${L.prompts}" aria-label="${nn(hour)}:00 · ${n}">${usesGlyphs ? marks[level] : ''}</i>`;
     }).join('')}</div></div>`).join('');
   return `${head(s.title)}<div class="heat-figure">
     <div class="heat-hours"${A('up', 330)}>${ticks.map(h => `<span>${h}</span>`).join('')}</div>
@@ -165,7 +178,7 @@ function slideHTML(s, i, n) {
   const credit = final ? data.finalCredit : data.credit;
   return `<section class="${classes}" data-id="${esc(s.id)}" aria-label="${esc(s.title)}">
     <div class="guides" aria-hidden="true"><i></i><i></i></div>
-    ${numberBackdrop(s)}
+    ${usesGlyphs ? numberBackdrop(s) : ''}
     <header class="chrome" aria-hidden="true">
       <div class="slide-dots">${Array.from({ length: n }, (_, j) => `<i${i === j ? ' class="current"' : ''}></i>`).join('')}</div>
       <span>${nn(i + 1)} / ${nn(n)}</span>

@@ -33,3 +33,7 @@ Memory Mode and card selection in 9:16 and 1:1 are design references. Code and a
 ## JetBrains Mono
 
 Bundled font files are licensed under the [SIL Open Font License](assets/fonts/JetBrainsMono-OFL.txt).
+
+## Manrope and Golos UI
+
+Bundled font files are licensed under SIL OFL 1.1. [Manrope license](assets/fonts/Manrope-OFL.txt) · [Golos UI license](assets/fonts/Golos-UI-OFL.txt).

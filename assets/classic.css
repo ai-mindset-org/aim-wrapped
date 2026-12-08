@@ -1,0 +1,88 @@
+/* AI Mindset: чёрное поле, кость, тонкие линейки и красная отметка. */
+@font-face {
+  font-family: 'Golos UI';
+  src: url('fonts/golos-ui.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+body.classic,.th-classic{--type:'Golos UI',system-ui,sans-serif}
+body.classic:not(.png){background:#070707}
+.classic .viewport,.classic .board-tile,.classic :is(.ctrl button,.actions .action){border-radius:0}
+.classic .board-grid{gap:7px}
+.th-classic,.classic .boot-screen {
+  --surface:#070707; --ink:#f0efe9; --soft:#b6b3ab; --line:#474540;
+  --accent:var(--ink); --chart-ink:#b6b3ab;
+}
+.th-classic{background:var(--surface)}
+.th-classic::after,.th-classic .guides{display:none}
+.th-classic .chrome{inset:30px 42px auto;border-top:1px solid var(--line);padding-top:10px}
+.th-classic .chrome::before{content:"";position:absolute;inset:-1px auto auto 0;width:30px;height:3px;background:var(--red)}
+.th-classic .slide-dots i{border-radius:0;width:8px;height:2px}
+.th-classic .slide-dots .current{background:var(--ink)}
+.th-classic .body{inset:78px 42px 58px;gap:16px}
+.th-classic .wrapped-credit{inset:auto 42px 22px}
+.th-classic .art-title{font-size:56px;line-height:.98;letter-spacing:-.063em;font-weight:700}
+.th-classic .card-note{border-top-style:solid;font-size:13px}
+.th-classic :is(.cover-meta,.eyebrow){font-size:13px;letter-spacing:.015em;font-weight:500}
+.th-classic .card-button,.classic .boot-screen .card-button {
+  background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:0;
+}
+.th-classic .card-button:hover,.classic .boot-screen .card-button:hover{background:var(--ink);color:var(--surface)}
+.th-classic .cover-text,.th-classic .share-person{border-top:1px solid var(--line);padding-top:18px}
+.th-classic :is(.cover-text h1,.share-person h2){letter-spacing:-.065em}
+.th-classic .cover-number{margin-top:19px}
+.th-classic .cover-number p{font-size:15px}
+.th-classic .share-person p{font-size:23px}
+.th-classic .big-core{margin-top:0;border-bottom:1px solid var(--line);padding:0 0 24px}
+.th-classic .big-core b{letter-spacing:-.07em}
+.th-classic .big-core p{max-width:22ch}
+
+.th-classic .portrait{border:0;justify-items:end;align-items:center}
+.th-classic.t-cover .portrait{grid-template-columns:repeat(3,minmax(0,1fr));align-content:end;gap:8px;flex-basis:300px}
+.th-classic .classic-mark {
+  width:224px;height:auto;max-height:100%;object-fit:contain;display:block;
+  filter:grayscale(1) invert(1) brightness(.93);mix-blend-mode:screen;
+}
+.th-classic.t-cover .classic-mark{grid-column:1/-1;width:218px}
+.th-classic.t-share .classic-mark{width:192px}
+.th-classic.t-persona .classic-mark{width:112px}
+.th-classic .portrait .sticker{
+  position:static;transform:none;animation:none;border:0;border-top:1px solid var(--line);
+  padding:7px 0;background:none;color:var(--ink);border-radius:0;box-shadow:none;
+  min-width:0;width:100%;gap:3px;
+}
+.th-classic .sticker span{font-size:12px;color:var(--soft);line-height:1.15}
+.th-classic .sticker b{font-size:24px}
+.th-classic .art-stats{gap:20px}
+.th-classic .facts li{padding-block:10px}
+.th-classic .facts h3{font-size:22px}
+.th-classic .facts li>b{max-width:48%;overflow-wrap:anywhere}
+.th-classic .work-group .facts li{padding:3px 0}
+.th-classic .work-group .facts h3{font-size:16px}
+.th-classic .quarter{border-inline:0;padding-inline:0}
+.th-classic .heat-figure{border-block-style:solid}
+.th-classic .heat-row i{width:70%}
+.th-classic .glyph-column.peak .chart-track i{background:var(--ink)}
+.th-classic .show-yours{border-block-style:solid}
+
+.exported .th-classic .body{top:48px;bottom:48px}
+.exported .th-classic.t-cover .portrait{flex-basis:330px}
+.exported .th-classic.t-share .portrait{flex-basis:300px}
+.exported .th-classic.square .body{inset:30px 31px 31px;gap:8px}
+.th-classic.square .chrome{inset:15px 31px auto}
+.th-classic.square .wrapped-credit{inset:auto 31px 10px}
+.th-classic.square .art-title{font-size:36px}
+.th-classic.square :is(.cover-meta,.eyebrow,.card-note,.cover-number p){font-size:11px}
+.th-classic.square :is(.cover-text,.share-person){padding-top:9px}
+.th-classic.square :is(.cover-number,.share-person p){margin-top:7px}
+.exported .th-classic.square .portrait{flex-basis:150px}
+.exported .th-classic.square.t-persona .portrait{flex-basis:72px}
+.th-classic.square .classic-mark{width:131px}
+.th-classic.square.t-persona .classic-mark{width:65px}
+.th-classic.square .portrait .sticker{padding:4px 0}
+.th-classic.square .sticker b{font-size:18px}
+.th-classic.square .sticker span{font-size:9px}
+.th-classic.square .big-core{padding-bottom:10px}
+.th-classic.square .facts li{padding-block:3px}
+.th-classic.square .facts h3{font-size:16px}
+.th-classic.square .work-group .facts h3{font-size:12px}

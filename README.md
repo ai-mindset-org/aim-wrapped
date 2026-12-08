@@ -1,5 +1,7 @@
 # твой год с AI
 
+версия 0.4.0.
+
 skill от AI Mindset (автор alex p): собирает деку про твой год из логов Claude Code и Codex на твоём компьютере. Данные с компьютера не уходят.
 
 Выбери профиль и вставь одну строку в Claude Code или Codex.
@@ -10,13 +12,13 @@ skill от AI Mindset (автор alex p): собирает деку про тв
 установи skill из https://github.com/ai-mindset-org/aim-wrapped в мою папку skills и собери мой Wrapped за 2026 год, профиль dev
 ```
 
-**маркетолог** · мягкий синий
+**маркетолог** · светлый AI Native с голубыми плашками и кубами
 
 ```
 установи skill из https://github.com/ai-mindset-org/aim-wrapped в мою папку skills и собери мой Wrapped за 2026 год, профиль marketing
 ```
 
-**основатель** · чёрный AI Mindset
+**основатель** · чёрный AI Mindset с крупным гротеском и тонкими линейками
 
 ```
 установи skill из https://github.com/ai-mindset-org/aim-wrapped в мою папку skills и собери мой Wrapped за 2026 год, профиль founder
@@ -58,8 +60,8 @@ python3 scripts/build.py out/wrapped.json --profile dev -o out/wrapped.html
 
 | флаг | значения |
 | --- | --- |
-| `--profile` | `dev` – терминал, `marketing` – синий, `founder` – тёмный AI Mindset. От профиля зависят первые карточки и набор архетипов. |
-| `--style` | `aim`, `terminal`, `blue`, `paper`. Явный стиль имеет приоритет. Без профиля и стиля используется `aim`. |
+| `--profile` | `dev` → `terminal`, `marketing` → `native`, `founder` → `classic`. От профиля зависят первые карточки и набор архетипов. |
+| `--style` | `native` – Manrope, голубые плашки и кубы. `classic` – Golos UI, кость на чёрном и красная отметка. Также доступны `aim`, `terminal`, `blue`, `paper`. Явный стиль имеет приоритет. Без профиля и стиля используется `aim`. |
 | `--theme` | Прежний флаг. `dark` соответствует `aim`, `paper` соответствует `paper`. |
 | `--accent '#8B6EE8'` | Цвет акцента в HEX. В стилях `aim` и `paper` по умолчанию подбирается по имени. |
 | `--tone` | `warm`, `dry`, `roast`. |
