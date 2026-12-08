@@ -4,6 +4,8 @@
 
 skill от AI Mindset (автор alex p): собирает деку про твой год из логов Claude Code и Codex на твоём компьютере. Данные с компьютера не уходят.
 
+Живой пример – [наш Wrapped 2026](https://go.aimindset.org/gh-aim-wrapped-demo), три выдуманных профиля – в [гиде](https://wrapped.lab.aimindset.org/make/?utm_source=github&utm_medium=readme&utm_campaign=wrapped-2026&utm_content=guide).
+
 Выбери профиль и вставь одну строку в Claude Code или Codex.
 
 **разработчик** · зелёный терминал
