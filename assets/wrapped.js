@@ -16,9 +16,9 @@ const locale = {
     done: 'готово', empty: 'выбери хотя бы одну карточку', failed: 'не удалось создать PNG. Попробуй открыть файл в Chromium.',
     exportHidden: 'подробности скрыты в PNG',
     shareFailed: 'системный шеринг недоступен · скачиваю PNG', months: 'запросы по месяцам', missing: 'нет данных',
-    set: 'набор · выбери четыре карточки', setDownload: 'набор одной картинкой', setCopy: 'скопировать',
+    set: 'набор · выбери до четырёх карточек', setDownload: 'набор одной картинкой', setCopy: 'скопировать',
     setShare: 'поделиться набором', setReady: 'набор готов · нажми ещё раз', slot: 'карточка',
-    setPrivacy: 'в экспорте скрыты личные детали из памяти, моделей, инструментов и файлов.',
+    setPrivacy: 'в экспорте скрыты личные детали из памяти, моделей, инструментов, файлов и решений.',
     copyCaption: 'скопировать подпись', comments: 'показать в комментариях', showYours: 'покажи свой',
     captionCopied: 'подпись скопирована', captionSelect: 'выдели и скопируй подпись выше',
     copied: 'скопировано · вставь в комментарий через Cmd+V или Ctrl+V', copyFallback: 'буфер недоступен · PNG скачан',
@@ -35,9 +35,9 @@ const locale = {
     done: 'done', empty: 'choose at least one card', failed: 'could not create PNG. Try opening the file in Chromium.',
     exportHidden: 'details hidden in the PNG',
     shareFailed: 'sharing unavailable · saving PNG', months: 'prompts by month', missing: 'no data',
-    set: 'set · choose four cards', setDownload: 'set as one image', setCopy: 'copy',
+    set: 'set · choose up to four cards', setDownload: 'set as one image', setCopy: 'copy',
     setShare: 'share set', setReady: 'set ready · tap again', slot: 'card',
-    setPrivacy: 'exports hide private details from memories, models, tools and files.',
+    setPrivacy: 'exports hide private details from memories, models, tools, files and decisions.',
     copyCaption: 'copy caption', comments: 'show in comments', showYours: 'show yours',
     captionCopied: 'caption copied', captionSelect: 'select and copy the caption above',
     copied: 'copied · paste into a comment with Cmd+V or Ctrl+V', copyFallback: 'clipboard unavailable · PNG downloaded',
@@ -115,7 +115,7 @@ T.cover = s => `${metainfo(s)}
   ${portrait(s.art, s.stickers)}
   <div class="cover-text" style="--name-size:${nameSize(s.name)}px;--number-size:${bigSize(s.number) * .55}px">
     <h1>${esc(s.name)}</h1>
-    <div class="cover-number"><b>${fmt(s.number)}</b><p><strong>${esc(s.number_title)}</strong><span>${esc(s.number_label)}</span></p></div>
+    ${s.number == null ? '' : `<div class="cover-number"><b>${fmt(s.number)}</b><p><strong>${esc(s.number_title)}</strong><span>${esc(s.number_label)}</span></p></div>`}
   </div>
   <button class="card-button" data-next type="button">${esc(s.cta)} <span aria-hidden="true">→</span></button>`;
 
@@ -130,19 +130,67 @@ T.heat = s => {
   const max = Math.max(1, ...s.heat.flat());
   const marks = '·:+=#';
   const ticks = Array.from({length: 24}, (_, h) => h % 4 === 0 ? nn(h) : '');
-  const rows = s.heat.map((row, i) => `<div class="heat-row"${A('up', 435 + i * 72)}>
-    <b>${esc(s.days[i])}</b><div>${row.map((n, hour) => {
-      const level = Math.ceil(4 * Math.sqrt(n / max));
-      return `<i class="heat-${level}" title="${esc(s.days[i])} ${nn(hour)}:00 · ${n} ${L.prompts}" aria-label="${nn(hour)}:00 · ${n}">${usesGlyphs ? marks[level] : ''}</i>`;
-    }).join('')}</div></div>`).join('');
+  const heatRow = (values, label, peak, delay, total = false) => `<div class="heat-row${total ? ' heat-total' : ''}"${A('up', delay)}>
+    <b>${esc(label)}</b><div>${values.map((n, hour) => {
+      const level = Math.ceil(4 * Math.sqrt(n / peak));
+      const time = `${nn(hour)}:00 · ${fmt(n)} ${L.prompts}`;
+      return `<i class="heat-${level}" title="${esc(label)} ${time}" aria-label="${time}">${usesGlyphs ? marks[level] : ''}</i>`;
+    }).join('')}</div></div>`;
+  const rows = s.heat.map((row, i) => heatRow(row, s.days[i], max, 435 + i * 72)).join('');
+  const total = s.hours ? heatRow(s.hours, 'Σ', Math.max(1, ...s.hours), 935, true) : '';
   return `${head(s.title)}<div class="heat-figure">
     <div class="heat-hours"${A('up', 330)}>${ticks.map(h => `<span>${h}</span>`).join('')}</div>
-    <div class="heat-grid">${rows}</div>
+    <div class="heat-grid">${rows}</div>${total}
   </div>${facts(s.entries)}${note(s.note)}`;
 };
 
 T.results = s => `${head(s.title)}${s.summary ? `<p class="summary"${A('up', 285)}>${esc(s.summary)}</p>` : ''}
   ${s.hiddenDetails ? empty(L.exportHidden) : facts(s.entries)}${note(s.note)}`;
+
+T.dna = s => `${head(s.title)}${s.hiddenDetails ? empty(L.exportHidden) :
+  `<ul class="dna-list">${s.entries.map((row, i) => {
+    const level = Math.round(row.share * 20);
+    return `<li${A('up', 330 + i * 85)}><strong>${esc(row.title)}</strong><b>${esc(row.value)}</b>
+      <span class="dna-bar" aria-hidden="true">${'█'.repeat(level)}<i>${'·'.repeat(20 - level)}</i></span>
+      <small>${fmt(row.count)} ${esc(s.calls)}</small></li>`;
+  }).join('')}</ul>`}${note(s.note)}`;
+
+T.paths = s => `${head(s.title)}${facts(s.entries)}${note(s.note)}`;
+
+const ratioBlock = row => row ? `<div class="profile-ratio"${A('up', 740)}>
+  <b>${esc(row.value)}</b><span>${esc(row.title)}</span></div>` : '';
+
+T.funnel = s => `${head(s.title)}
+  <ol class="funnel-steps">${s.entries.map((row, i) => `<li${A('up', 345 + i * 125)}>
+    <b>${esc(row.value)}</b><span>${esc(row.title)}</span>
+  </li>`).join('')}</ol>${ratioBlock(s.ratio)}${note(s.note)}`;
+
+T['month-map'] = s => {
+  const months = L.monthNames.split(' ');
+  const max = Math.max(1, ...s.values);
+  return `${head(s.title)}<dl class="month-map">${s.values.map((value, i) =>
+    `<div class="month-cell${value === null ? ' missing' : ''}"${A('up', 345 + i * 40)}>
+      <dt>${months[i]}</dt><dd>${value === null ? `<span aria-label="${L.missing}">·</span>` : fmt(value)}</dd>
+      <span class="month-level" style="--level:${(value ?? 0) / max}" aria-hidden="true"></span>
+    </div>`).join('')}</dl>${note(s.note)}`;
+};
+
+const register = (columns, rows, cls = '') => `<table class="register ${cls}">
+  <thead><tr>${columns.map(label => `<th scope="col">${esc(label)}</th>`).join('')}</tr></thead>
+  <tbody>${rows.join('')}</tbody></table>`;
+T.register = s => `${head(s.title)}<div class="register-stack"${A('up', 360)}>
+  ${s.entries.length ? register(s.columns.slice(0, 2), s.entries.map(row =>
+    `<tr><th scope="row">${esc(row.title)}</th><td>${esc(row.value)}</td></tr>`), 'register-totals') : ''}
+  ${s.decisions.length ? register(s.columns.slice(2), s.decisions.map(row =>
+    `<tr><td>${row.date ? `<time datetime="${esc(row.date)}">${esc(row.date)}</time>` : '·'}</td>
+      <td>${esc(row.label)}</td></tr>`), 'register-log') : ''}
+  ${s.hiddenDetails && !s.entries.length ? empty(L.exportHidden) : ''}
+  </div>${ratioBlock(s.ratio)}${note(s.note)}`;
+
+T.decision = s => `${head(s.title)}${s.label ?
+  `<div class="decision-line"${A('up', 400)}>
+    ${s.date ? `<time datetime="${esc(s.date)}">${esc(s.date)}</time>` : ''}
+    <p>${esc(s.label)}</p></div>` : empty(L.exportHidden)}`;
 
 T.groups = s => `${head(s.title)}<div class="work-groups">
   ${s.groups.map(([label, entries], i) => `<section class="work-group"${A('up', 350 + i * 110)}>
@@ -164,8 +212,8 @@ T.memory = s => `${head(s.title)}${s.cards.length ? `<div class="memory-stack" d
 
 T.share = s => `${metainfo(s)}
   ${portrait(s.art)}
-  <div class="share-person"${A('up', 450)}><h2 style="--name-size:${nameSize(s.name)}px">${esc(s.name)}</h2><p>${esc(s.persona)}</p></div>
-  ${stats(s.stats, 590)}<button class="card-button" data-share type="button"${A('up', 770)}>${esc(s.cta)} <span aria-hidden="true">↑</span></button>`;
+  <div class="share-person"${A('up', 450)}><h2 style="--name-size:${nameSize(s.name)}px">${esc(s.name)}</h2>${s.persona ? `<p>${esc(s.persona)}</p>` : ''}</div>
+  ${s.stats.length ? stats(s.stats, 590) : ''}<button class="card-button" data-share type="button"${A('up', 770)}>${esc(s.cta)} <span aria-hidden="true">↑</span></button>`;
 
 T.next = s => `${head(s.title)}<p class="reflection"${A('up', 340)}>${esc(s.text)}</p>${art(s.art, 'echo-art')}
   <div class="show-yours"><strong>${L.showYours}</strong><div><button type="button" data-set-download>${L.setDownload}</button><button type="button" data-set-copy>${L.setCopy}</button><a href="${esc(data.shareUrl)}" target="_blank" rel="noopener noreferrer">${L.comments}</a></div></div><ul class="next-links">${s.items.map((item, i) =>
@@ -196,6 +244,8 @@ function render() {
 }
 
 function fitBoard() {
+  const rows = Math.ceil(data.slides.length / 7);
+  if (rows > 2) board.style.setProperty('--board-ratio', 7 * 9 / 16 / rows);
   const width = board.firstElementChild?.getBoundingClientRect().width;
   if (width) board.style.setProperty('--board-scale', width / 450);
 }

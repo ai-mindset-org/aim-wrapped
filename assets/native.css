@@ -24,7 +24,7 @@ body.native:not(.png){background:var(--ui)}
 .native :is(.ctrl button,.actions .action){border-radius:7px}
 .th-native,.native .boot-screen {
   --surface:#f4f8fa; --ink:#111b23; --soft:#405464; --line:#b8cbd3;
-  --accent:var(--red); --accent-panel:color-mix(in srgb,var(--accent) 63%,white); --chart-ink:#237d97; --panel:#e1edf2;
+  --accent:var(--red); --accent-panel:color-mix(in srgb,var(--accent) 76%,white); --chart-ink:#237d97; --panel:#e1edf2;
 }
 .th-native{background:var(--surface)}
 .th-native::after,.th-native .guides{display:none}
@@ -87,7 +87,7 @@ body.native:not(.png){background:var(--ui)}
 .native-voxels i:nth-child(5){--x:112px;--y:56px}
 .native-voxels i:nth-child(6){--x:28px;--y:10px;background:var(--accent)}
 .native-voxels i:nth-child(7){--x:56px;--y:24px}
-.th-native.t-cover .native-voxels{transform:scale(1.34)}
+.th-native.t-cover .native-voxels,.th-native.t-share .native-voxels{transform:scale(1.65)}
 .th-native.t-persona .portrait{flex-basis:134px}
 .th-native.t-persona .native-voxels{transform:scale(.82)}
 
@@ -117,6 +117,16 @@ body.native:not(.png){background:var(--ui)}
 .th-native .quarter{gap:8px;border-radius:8px}
 .th-native .memory-item{padding-inline:10px}
 .th-native .next-links a{min-height:53px}
+.th-native .funnel-steps li,.th-native .month-cell{border-radius:8px;background:var(--panel)}
+.th-native .funnel-steps li:first-child{background:var(--accent-panel);border-color:transparent}
+.th-native .funnel-steps li:nth-child(2){margin-inline-start:18px}
+.th-native .funnel-steps li:nth-child(3){margin-inline-start:36px}
+.th-native .funnel-steps b{font-size:62px;font-weight:800}
+.th-native .profile-ratio{padding:13px 15px;border:0;border-radius:8px;background:var(--ink);color:var(--surface)}
+.th-native .profile-ratio span{color:inherit}
+.th-native .month-cell.missing{background:transparent}
+.th-native .month-cell dd{font-size:30px;font-weight:800}
+.th-native .month-cell{overflow:hidden}
 
 .exported .th-native .body{top:43px;bottom:40px}
 .exported .th-native.t-cover .body{grid-template-rows:auto auto minmax(0,1fr)}
@@ -129,7 +139,7 @@ body.native:not(.png){background:var(--ui)}
 .th-native.square :is(.cover-meta,.eyebrow,.card-note,.cover-number p){font-size:10px}
 .th-native.square :is(.cover-number,.big-core,.art-stats>div){padding:6px 9px}
 .th-native.square .portrait{padding:6px;gap:5px}
-.th-native.square .native-voxels{transform:scale(.65)}
+.th-native.square:is(.t-cover,.t-share) .native-voxels{transform:scale(.78)}
 .exported .th-native.square.t-persona .portrait{flex-basis:74px}
 .th-native.square.t-persona .native-voxels{transform:scale(.48)}
 .th-native.square .portrait .sticker{padding:5px;gap:4px}
@@ -140,3 +150,6 @@ body.native:not(.png){background:var(--ui)}
 .th-native.square:is([data-id="profile"],[data-id="streak"]) .facts li>b{font-size:25px}
 .th-native.square:is([data-id="profile"],[data-id="streak"]) .facts li:first-child>b{font-size:36px}
 .th-native.square .next-links a{min-height:39px}
+.th-native.square .funnel-steps b{font-size:30px}
+.th-native.square .month-cell dd{font-size:19px}
+.th-native.square .profile-ratio{padding:5px 10px}

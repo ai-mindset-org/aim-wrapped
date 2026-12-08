@@ -31,6 +31,120 @@ class BuilderTests(unittest.TestCase):
         page = self.output.read_text(encoding='utf-8')
         return json.loads(re.search(r'window\.__WRAPPED__=(\{[^\n]+\});</script>', page)[1])
 
+    def report(self, person='mira', **fields):
+        source = self.directory / 'input.json'
+        original = ROOT / 'examples' / person / 'wrapped.json'
+        data = json.loads(original.read_text(encoding='utf-8'))
+        source.write_text(json.dumps(data | fields), encoding='utf-8')
+        return source
+
+    def profile_deck(self, source, profile, *flags):
+        return self.read_deck(self.build(source, '--profile', profile, *flags))
+
+    def test_dev_dna_uses_all_tool_calls_as_denominator(self):
+        source = self.report(tools=[{'name': 'Edit', 'count': 8}, {'name': 'Read', 'count': 2}])
+        slides = {s['id']: s for s in self.profile_deck(source, 'dev')['slides']}
+        self.assertIn('tools', slides)
+        dna = slides['tools']
+        self.assertEqual(dna['type'], 'dna')
+        self.assertEqual([row['value'] for row in dna['entries']], ['2,4%', '0,6%', '96,9%'])
+        self.assertEqual([row['count'] for row in dna['entries']], [8, 2, 317])
+        self.assertEqual(slides['heat']['hours'][10], sum(row[10] for row in slides['heat']['heat']))
+
+    def test_dev_file_ranking_redacts_relative_paths_in_default_exports(self):
+        source = self.report(file_activity=[
+            {'project': 0, 'count': 9, 'path': 'src/synthetic-private.ts'},
+            {'project': None, 'count': 2, 'path': 'other.txt'},
+        ])
+        private = self.profile_deck(source, 'dev')
+        self.assertNotIn('synthetic-private', json.dumps(private))
+        redacted = next(s for s in private['slides'] if s['id'] == 'file-paths')
+        self.assertEqual([row['value'] for row in redacted['entries']], ['9', '2'])
+        self.assertIn('проект A', redacted['entries'][0]['title'])
+        named = self.profile_deck(source, 'dev', '--names')
+        files = next(s for s in named['slides'] if s['id'] == 'file-paths')
+        self.assertEqual(files['entries'][0]['title'], 'src/synthetic-private.ts')
+        self.assertEqual(files['share']['entries'], redacted['entries'])
+
+    def test_marketing_funnel_ratio_and_months_use_observed_counts(self):
+        source = self.report('lev', months={'2026-02': {'prompts': 21}, '2026-11': {'prompts': 0}})
+        cards = {s['id']: s for s in self.profile_deck(source, 'marketing')['slides']}
+        self.assertEqual(cards['profile']['type'], 'funnel')
+        self.assertEqual([row['value'] for row in cards['profile']['entries']], ['64', '12', '5'])
+        self.assertEqual(cards['profile']['ratio']['value'], '5,33')
+        self.assertEqual(cards['months']['type'], 'month-map')
+        self.assertEqual(cards['months']['values'], [None, 21] + [None] * 8 + [0, None])
+        partial = self.report('lev', months={}, profile_counts={'marketing': {'texts': 4, 'campaigns': 0}})
+        cards = {s['id']: s for s in self.profile_deck(partial, 'marketing')['slides']}
+        self.assertEqual([row['value'] for row in cards['profile']['entries']], ['4', '0'])
+        self.assertIsNone(cards['profile']['ratio'])
+        self.assertNotIn('months', cards)
+
+    def test_founder_register_needs_a_label_for_decision_of_year(self):
+        source = self.report('taya', profile_details={})
+        cards = {s['id']: s for s in self.profile_deck(source, 'founder')['slides']}
+        self.assertEqual(cards['profile']['type'], 'register')
+        self.assertEqual(cards['profile']['ratio']['value'], '0,5')
+        self.assertNotIn('decision', cards)
+        source = self.report('taya', profile_details={'founder': {'decision_log': [
+            {'date': '2026-03-05', 'label': 'сначала проверять <спрос>'},
+            {'date': '2026-05-07', 'label': 'собрать совет'},
+            {'date': '2026-05-10', 'label': '  '},
+            {'date': '2025-03-05', 'label': 'за пределами года'},
+        ]}})
+        cards = {s['id']: s for s in self.profile_deck(source, 'founder')['slides']}
+        self.assertEqual(cards['decision']['label'], 'сначала проверять <спрос>')
+        self.assertEqual(len(cards['profile']['decisions']), 2)
+        self.assertFalse(cards['profile']['share']['decisions'])
+        self.assertNotIn('<спрос>', json.dumps(cards['decision']['share']))
+
+    def test_empty_report_skips_unavailable_screens(self):
+        empty = self.directory / 'empty.json'
+        result = subprocess.run(
+            [sys.executable, str(ROOT / 'scripts/collect.py'), '--source', 'codex', '-o', str(empty)],
+            capture_output=True, text=True, env={'HOME': str(self.directory), 'PATH': '/usr/bin:/bin'},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for profile in ('dev', 'marketing', 'founder'):
+            with self.subTest(profile=profile):
+                cards = self.profile_deck(empty, profile)['slides']
+                self.assertEqual([s['id'] for s in cards], ['cover', 'share', 'next'])
+                self.assertIsNone(cards[0]['number'])
+                self.assertEqual(cards[0]['stickers'], [])
+                self.assertEqual(cards[1]['stats'], [])
+
+    def test_roast_changes_captions_only(self):
+        labels = {'title', 'note', 'text', 'caption'}
+        for person, profile in [('mira', 'dev'), ('lev', 'marketing'), ('taya', 'founder')]:
+            with self.subTest(profile=profile):
+                source = ROOT / 'examples' / person / 'wrapped.json'
+                default = self.profile_deck(source, profile)
+                self.assertEqual(default, self.profile_deck(source, profile, '--tone', 'warm'))
+                roast = self.profile_deck(source, profile, '--tone', 'roast')
+                warm_cards = default['slides']
+                self.assertEqual([s['id'] for s in warm_cards], [s['id'] for s in roast['slides']])
+                for warm, sharp in zip(warm_cards, roast['slides']):
+                    self.assertEqual({k: v for k, v in warm.items() if k not in labels},
+                                     {k: v for k, v in sharp.items() if k not in labels})
+                warm_profile = next(s for s in warm_cards if s['id'] == 'profile')
+                roast_profile = next(s for s in roast['slides'] if s['id'] == 'profile')
+                self.assertNotEqual(warm_profile['note'], roast_profile['note'])
+
+    def test_archetype_follows_profile_counts_and_night_hours(self):
+        heat = [[0] * 24 for _ in range(7)]
+        heat[0][23] = 780
+        data = self.profile_deck(self.report(heatmap=heat), 'dev')
+        self.assertEqual(next(s['head'] for s in data['slides'] if s['id'] == 'persona'), 'ночной разработчик')
+        for profile, person, metrics, expected in [
+            ('marketing', 'lev', {'texts': 6, 'campaigns': 4, 'channels': 4}, 'рассыльщик'),
+            ('founder', 'taya', {'decisions': 9, 'meetings': 3}, 'фиксатор решений'),
+        ]:
+            with self.subTest(profile=profile):
+                source = self.report(person, profile_counts={profile: metrics})
+                a = self.profile_deck(source, profile)
+                self.assertEqual(a, self.profile_deck(source, profile))
+                self.assertEqual(next(s['head'] for s in a['slides'] if s['id'] == 'persona'), expected)
+
     def test_demo_uses_personal_art_and_keeps_last_link_without_brand(self):
         data = self.read_deck(self.build('--demo', '--no-brand'))
         self.assertFalse(data['credit'])
@@ -108,19 +222,19 @@ class BuilderTests(unittest.TestCase):
 
     def test_profiles_choose_style_priority_and_archetype(self):
         cases = [
-            ('mira', 'dev', 'terminal', 'коммиты', 'сборщик систем'),
-            ('lev', 'marketing', 'native', 'тексты', 'редактор смыслов'),
-            ('taya', 'founder', 'classic', 'решения', 'связующий'),
+            ('mira', 'dev', 'terminal', 'коммиты', 'рефакторщик'),
+            ('lev', 'marketing', 'native', 'тексты', 'тихий редактор'),
+            ('taya', 'founder', 'classic', 'решения', 'собиратель встреч'),
         ]
         for person, profile, style, first_metric, archetype in cases:
             with self.subTest(profile=profile):
                 example = ROOT / 'examples' / person / 'wrapped.json'
                 data = self.read_deck(self.build(example, '--profile', profile))
                 self.assertEqual((data['profile'], data['style']), (profile, style))
-                self.assertEqual(len(data['slides']), 14)
                 self.assertEqual(data['slides'][0]['number_label'], first_metric)
-                self.assertEqual(data['slides'][3]['id'], 'profile')
-                self.assertEqual(data['slides'][3]['entries'][0]['title'], first_metric)
+                profile_index = 2 if profile == 'marketing' else 3
+                self.assertEqual(data['slides'][profile_index]['id'], 'profile')
+                self.assertEqual(data['slides'][profile_index]['entries'][0]['title'], first_metric)
                 self.assertEqual(next(card['head'] for card in data['slides'] if card['id'] == 'persona'), archetype)
         legacy = self.read_deck(self.build(MIRA / 'wrapped.json', '--profile', 'founder', '--theme', 'paper'))
         self.assertEqual(legacy['style'], 'paper')
@@ -157,7 +271,8 @@ class BuilderTests(unittest.TestCase):
         if chrome is None:
             self.skipTest('Chromium is required for the browser test')
 
-        self.read_deck(self.build('--demo', '--profile', 'dev'))
+        data = self.read_deck(self.build('--demo', '--profile', 'dev'))
+        count = len(data['slides'])
         html = self.output.read_text(encoding='utf-8')
         probe = """<script>
         const probe = setInterval(() => {
@@ -175,10 +290,10 @@ class BuilderTests(unittest.TestCase):
         </script>"""
         self.output.write_text(html.replace('</body>', probe + '</body>'), encoding='utf-8')
         cases = [
-            ('1440,900', '?view=board', 'true|14|true|04/14|#s=4'),
-            ('1440,900', '', 'true|14|true|04/14|#s=4'),
-            ('1440,900', '?s=8', 'false|0|true|08/14|'),
-            ('390,844', '?view=board', 'false|0|true|01/14|'),
+            ('1440,900', '?view=board', f'true|{count}|true|04/{count}|#s=4'),
+            ('1440,900', '', f'true|{count}|true|04/{count}|#s=4'),
+            ('1440,900', '?s=8', f'false|0|true|08/{count}|'),
+            ('390,844', '?view=board', f'false|0|true|01/{count}|'),
         ]
         for size, query, expected in cases:
             with self.subTest(size=size, query=query):

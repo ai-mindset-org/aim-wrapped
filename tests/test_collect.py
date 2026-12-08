@@ -106,6 +106,7 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(data['longest_day'], {'date': '2026-03-05', 'hours': 0.12})
         self.assertNotIn('film-archive', json.dumps(data))
         self.assertEqual(data['languages'], [{'name': 'Python', 'count': 1}])
+        self.assertEqual(data.get('file_activity'), [{'project': 0, 'count': 1}])
         self.assertEqual(data['tokens']['total'], 15)
         result = json.dumps(data)
         for private in ('PRIVATE-PROMPT', 'Private response', 'Private history words', '/synthetic/', 'demo.py'):

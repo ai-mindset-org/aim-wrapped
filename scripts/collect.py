@@ -205,6 +205,7 @@ class Metrics:
         self.tokens = Counter()
         self.files_created = set()
         self.files_modified = set()
+        self.file_changes = Counter()
         self.projects = Counter()
         self.intervals = []
 
@@ -233,6 +234,7 @@ class Metrics:
             return
         path = os.path.normpath(os.path.join(cwd or '', path.replace('\\', '/')))
         (self.files_created if created else self.files_modified).add(path)
+        self.file_changes[path] += 1
         self.counts.update(lines_added=added, lines_removed=removed)
 
     def tool(self, name, args, namespace=''):
@@ -264,7 +266,7 @@ class Metrics:
 
     def merge(self, other):
         for field in ('counts', 'days', 'day_words', 'buckets', 'active_days', 'models', 'tools',
-                      'mcp', 'skills', 'agents', 'tokens', 'files_created', 'files_modified',
+                      'mcp', 'skills', 'agents', 'tokens', 'files_created', 'files_modified', 'file_changes',
                       'projects', 'intervals', 'phrases'):
             target = getattr(self, field)
             if isinstance(target, list):
@@ -882,6 +884,7 @@ def aggregate(args):
         'missing': {key: value for key, value in sorted(missing.items()) if value},
     }
     project_rows = rank(totals.projects, 6)
+    project_paths = {Path(row['name']): index for index, row in enumerate(project_rows)}
     for index, row in enumerate(project_rows):
         row['name'] = (label(os.path.basename(row['name'])) if getattr(args, 'names', False)
                        else 'проект ' + project_letter(index))
@@ -926,6 +929,16 @@ def aggregate(args):
                      'last': quarter_stats(until - timedelta(days=quarter - 1), until)},
         'tokens': token_counts, 'coverage': coverage,
     }
+    if totals.file_changes:
+        activity = []
+        for row in rank(totals.file_changes, 5):
+            path = Path(row['name'])
+            root = next((parent for parent in path.parents if parent in project_paths), None)
+            entry = {'project': project_paths.get(root), 'count': row['count']}
+            if getattr(args, 'names', False):
+                entry['path'] = str(path.relative_to(root)) if root is not None else path.name
+            activity.append(entry)
+        result['file_activity'] = activity
     if getattr(args, 'names', False):
         file_names = Counter(os.path.basename(path) for path in totals.files_created | totals.files_modified)
         result['files'] = [row | {'private': True} for row in rank(file_names)]

@@ -3,6 +3,7 @@
 
 import argparse
 import base64
+from datetime import date
 import hashlib
 import html
 import json
@@ -11,10 +12,10 @@ from pathlib import Path
 import re
 import sys
 
-from collect import write_private
+from collect import project_letter, write_private
 
 
-__version__ = '0.4.0'
+__version__ = '0.5.0'
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
@@ -26,25 +27,77 @@ STYLE_ACCENTS = {'terminal': '#7CFFB2', 'blue': '#9fdcff', 'native': '#78cff0', 
 STYLE_SHEETS = {'native': 'native.css', 'classic': 'classic.css'}
 PROFILES = {
     'dev': {
-        'style': 'terminal', 'order': ('profile', 'projects', 'tools'),
+        'style': 'terminal', 'order': ('profile', 'tools', 'file-paths', 'heat', 'projects'),
         'archetypes': ('builder', 'night', 'regular', 'observer'),
         'title': ('код и инструменты', 'code and tools'),
         'metrics': {'commits': ('коммиты', 'commits'), 'repositories': ('репозитории', 'repositories'),
                     'tool_calls': ('вызовы инструментов', 'tool calls')},
     },
     'marketing': {
-        'style': 'native', 'order': ('profile', 'files', 'quarters'),
+        'style': 'native', 'order': ('profile', 'months', 'quarters'),
         'archetypes': ('editor', 'connector', 'regular', 'observer'),
         'title': ('тексты и кампании', 'texts and campaigns'),
         'metrics': {'texts': ('тексты', 'texts'), 'campaigns': ('кампании', 'campaigns'),
                     'channels': ('каналы', 'channels')},
     },
     'founder': {
-        'style': 'classic', 'order': ('profile', 'projects', 'quarters'),
+        'style': 'classic', 'order': ('profile', 'decision', 'projects', 'quarters'),
         'archetypes': ('connector', 'builder', 'regular', 'observer'),
-        'title': ('решения и встречи', 'decisions and meetings'),
+        'title': ('журнал решений', 'decision register'),
         'metrics': {'decisions': ('решения', 'decisions'), 'meetings': ('встречи', 'meetings'),
                     'people': ('люди', 'people')},
+    },
+}
+
+PROFILE_COPY = {
+    'ru': {
+        'dna': 'ДНК инструментов', 'other_tools': 'остальные инструменты', 'calls': 'выз.',
+        'dna_note': 'доля от всех вызовов инструментов за период.',
+        'file_paths': 'файлы, от которых не оторваться', 'file_alias': 'файл {letter}',
+        'file_note': 'создания и правки одного и того же файла в логах.',
+        'funnel': 'от текста до канала', 'month_map': 'карта месяцев',
+        'month_map_note': 'запросы к AI по календарным месяцам. Точка – в отчёте нет значения.',
+        'text_ratio': 'текстов на кампанию', 'decision_ratio': 'решений на встречу',
+        'decision': 'решение года', 'date': 'дата', 'decision_label': 'решение',
+        'metric': 'показатель', 'total': 'за период',
+        'created': 'файлов создано', 'modified': 'файлов изменено', 'night_prompts': 'ночных запросов',
+        'night_dev': 'ночной разработчик', 'refactor': 'рефакторщик', 'build_dev': 'сборщик систем',
+        'edit_marketing': 'тихий редактор', 'broadcast': 'рассыльщик', 'campaigner': 'сборщик кампаний',
+        'decide': 'фиксатор решений', 'facilitate': 'собиратель встреч', 'people_founder': 'связующий',
+        'basis': 'архетип по счётчикам за выбранный период.',
+    },
+    'en': {
+        'dna': 'tool DNA', 'other_tools': 'other tools', 'calls': 'calls',
+        'dna_note': 'share of all tool calls in the selected period.',
+        'file_paths': 'files you kept coming back to', 'file_alias': 'file {letter}',
+        'file_note': 'recorded creations and edits of the same file.',
+        'funnel': 'from drafts to channels', 'month_map': 'month map',
+        'month_map_note': 'AI prompts by calendar month. A dot marks a missing value.',
+        'text_ratio': 'drafts per campaign', 'decision_ratio': 'decisions per meeting',
+        'decision': 'decision of the year', 'date': 'date', 'decision_label': 'decision',
+        'metric': 'metric', 'total': 'period total',
+        'created': 'files created', 'modified': 'files edited', 'night_prompts': 'night prompts',
+        'night_dev': 'night developer', 'refactor': 'refactorer', 'build_dev': 'system builder',
+        'edit_marketing': 'quiet editor', 'broadcast': 'broadcaster', 'campaigner': 'campaign builder',
+        'decide': 'decision keeper', 'facilitate': 'meeting convener', 'people_founder': 'connector',
+        'basis': 'archetype based on counts for the selected period.',
+    },
+}
+
+PROFILE_NOTES = {
+    'ru': {
+        'dev': ('следы работы в репозиториях и инструментах.', 'даже у «быстрой правки» есть след в журнале.'),
+        'marketing': ('объём работы на каждом этапе. У одного текста может быть несколько маршрутов.',
+                      'у черновика уже есть маршрут. У финального финала, возможно, тоже.'),
+        'founder': ('решения, встречи и люди за период. Отношение рассчитано по общим итогам.',
+                    'календарь всё помнит. Хорошо, когда у решений тоже есть запись.'),
+    },
+    'en': {
+        'dev': ('work recorded across repositories and tools.', 'even the quick fix left a trail.'),
+        'marketing': ('work at each stage. One draft can take several routes.',
+                      'the draft has a route. So might final-final.'),
+        'founder': ('decisions, meetings and people. The ratio uses the period totals.',
+                    'the calendar remembers. Good thing the decisions are written down too.'),
     },
 }
 
@@ -331,23 +384,19 @@ def rank_rows(rows, limit=5):
     return [fact(short(row['name'], 48), fmt(row['count'])) for row in rows[:limit]]
 
 
-def project_letter(number):
-    if number < 26:
-        return chr(ord('A') + number)
-    return project_letter(number // 26 - 1) + project_letter(number % 26)
-
-
-def month_values(data, start, end):
+def month_values(data, start, end, observed_only=False):
     if not start or not end:
         return [None] * 12
     start, end = max(start, data['period']['since']), min(end, data['period']['until'])
     result = [None] * 12
-    values = data['months']
+    values = data.get('months', {})
     for year in range(int(start[:4]), int(end[:4]) + 1):
         for index in range(12):
             month = f'{year}-{index + 1:02}'
             if start[:7] <= month <= end[:7]:
-                result[index] = (result[index] or 0) + values.get(month, {}).get('prompts', 0)
+                count = values.get(month, {}).get('prompts', None if observed_only else 0)
+                if type(count) is int and count >= 0:
+                    result[index] = (result[index] or 0) + count
     return result
 
 
@@ -355,10 +404,10 @@ def tracked(url, location):
     return f'{url}?utm_source=github&utm_medium=skill&utm_campaign=wrapped-2026&utm_content={location}'
 
 
-def profile_metrics(data, profile, lang):
+def profile_counts(data, profile):
     spec = PROFILES.get(profile)
     if not spec:
-        return []
+        return {}
     if profile == 'dev':
         git = data.get('git') or {}
         repositories = git.get('repositories', 0) - git.get('unreadable', 0)
@@ -371,13 +420,130 @@ def profile_metrics(data, profile, lang):
         groups = data.get('profile_counts')
         counts = groups.get(profile) if isinstance(groups, dict) else None
         if not isinstance(counts, dict):
-            return []
-    return [(counts[key], label[lang == 'en']) for key, label in spec['metrics'].items()
-            if type(counts.get(key)) is int and counts[key] >= 0]
+            return {}
+    return {key: counts[key] for key in spec['metrics']
+            if type(counts.get(key)) is int and counts[key] >= 0}
+
+
+def role_archetype(profile, counts, totals, heat, metrics, lang):
+    copy = PROFILE_COPY[lang]
+    if profile == 'dev':
+        night = sum(sum(row[:5]) + sum(row[22:]) for row in heat)
+        observed = sum(map(sum, heat))
+        if night and night * 2 >= observed:
+            return 'night', copy['night_dev'], [fact(copy['night_prompts'], fmt(night)),
+                                               fact(COPY[lang]['prompts'], fmt(observed))]
+        created, modified = totals.get('files_created'), totals.get('files_modified')
+        if created is not None and modified is not None and modified > created:
+            return 'builder', copy['refactor'], [fact(copy['modified'], fmt(modified)),
+                                                 fact(copy['created'], fmt(created))]
+        if counts.get('commits') or created:
+            return 'builder', copy['build_dev'], [fact(label, fmt(value)) for value, label in metrics if value] or [
+                fact(copy['created'], fmt(created))]
+    if profile == 'marketing' and any(counts.values()):
+        texts, campaigns, channels = (counts.get(key, 0) for key in ('texts', 'campaigns', 'channels'))
+        if texts and texts >= 4 * campaigns:
+            return 'editor', copy['edit_marketing'], [fact(label, fmt(value)) for value, label in metrics]
+        if channels > 1 or (channels and not campaigns):
+            return 'connector', copy['broadcast'], [fact(label, fmt(value)) for value, label in metrics]
+        return 'builder', copy['campaigner'], [fact(label, fmt(value)) for value, label in metrics]
+    if profile == 'founder' and any(counts.values()):
+        decisions, meetings = counts.get('decisions', 0), counts.get('meetings', 0)
+        entries = [fact(label, fmt(value)) for value, label in metrics]
+        if decisions and decisions >= meetings:
+            return 'builder', copy['decide'], entries
+        if meetings:
+            return 'connector', copy['facilitate'], entries
+        return 'connector', copy['people_founder'], entries
+    return None
+
+
+def ratio(counts, numerator, denominator, title, lang):
+    if numerator not in counts or not counts.get(denominator):
+        return None
+    value = counts[numerator] / counts[denominator]
+    text = '<0.01' if 0 < value < .01 else f'{value:.2f}'.rstrip('0').rstrip('.')
+    return fact(title, text.replace('.', ',') if lang == 'ru' else text)
+
+
+def valid_rank(rows):
+    return sorted(
+        (row for row in rows if isinstance(row, dict) and type(row.get('count')) is int and row['count'] > 0),
+        key=lambda row: (-row['count'], row.get('name', '')),
+    )
+
+
+def tool_dna(data, lang):
+    copy = PROFILE_COPY[lang]
+    total = data['totals'].get('tool_calls', 0)
+    rows = valid_rank(data['tools'])[:5]
+    shown = sum(row['count'] for row in rows)
+    if not rows or type(total) is not int or shown > total:
+        return None
+    if shown < total:
+        rows.append({'name': copy['other_tools'], 'count': total - shown})
+    entries = []
+    for row in rows:
+        share = row['count'] / total
+        text = f'{share:.1%}'
+        entries.append(fact(short(row['name'], 48), text.replace('.', ',') if lang == 'ru' else text)
+                       | {'count': row['count'], 'share': share})
+    return {'id': 'tools', 'type': 'dna', 'title': copy['dna'], 'entries': entries, 'note': copy['dna_note'],
+            'calls': copy['calls']}
+
+
+def file_paths(data, lang, visible_names):
+    copy = PROFILE_COPY[lang]
+    rows = valid_rank(data.get('file_activity', []))[:5]
+    if not rows:
+        # Older reports have basename counts only, and only when opted in.
+        rows = valid_rank(data.get('files', []))[:5]
+        if not rows:
+            return None
+        note = COPY[lang]['work_note']
+    else:
+        note = copy['file_note']
+    entries, redacted = [], []
+    for i, row in enumerate(rows):
+        alias = copy['file_alias'].format(letter=project_letter(i))
+        project = row.get('project')
+        if type(project) is int and 0 <= project < len(data['projects']):
+            alias = f"{COPY[lang]['project'].format(letter=project_letter(project))} / {alias}"
+        path = row.get('path') or row.get('name')
+        redacted.append(fact(alias, fmt(row['count'])))
+        entries.append(fact(short(path, 90), fmt(row['count'])) if visible_names and path else redacted[-1])
+    return {'id': 'file-paths', 'type': 'paths', 'title': copy['file_paths'], 'note': note,
+            'entries': entries, 'share': {'entries': redacted}}
+
+
+def decision_log(data):
+    details = data.get('profile_details', {})
+    founder = details.get('founder', {}) if isinstance(details, dict) else {}
+    rows = founder.get('decision_log', []) if isinstance(founder, dict) else []
+    period = data['period']
+    decisions = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict) or not isinstance(row.get('label'), str) or not row['label'].strip():
+            continue
+        when = row.get('date') or ''
+        if when:
+            try:
+                when = date.fromisoformat(when).isoformat()
+            except (TypeError, ValueError):
+                continue
+            if not period['since'] <= when <= period['until']:
+                continue
+        entry = {'date': when, 'label': short(row['label'], 120)}
+        if entry not in decisions:
+            decisions.append(entry)
+        if len(decisions) == 3:
+            break
+    return decisions
 
 
 def deck(data, story, lang, accent, style, tone, credit, show_names=False, profile=None):
     copy = COPY[lang]
+    profile_copy = PROFILE_COPY[lang]
     profile_spec = PROFILES.get(profile, {})
     prompt_caption, returns_caption, persona_caption = TONE[lang][tone]
     totals, period, cov = data['totals'], data['period'], data['coverage']
@@ -388,8 +554,14 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
     heat = data['heatmap']
     streak = data['streak']
     models, extensions = data['models'], data.get('extensions', [])
-    archetype_key, archetype_name, bases = archetype(
+    counts = profile_counts(data, profile)
+    metrics = [(value, profile_spec['metrics'][key][lang == 'en']) for key, value in counts.items()]
+    role = role_archetype(profile, counts, totals, heat, metrics, lang)
+    active = bool(totals['prompts'] or totals['days'])
+    archetype_key, archetype_name, bases = role or archetype(
         totals, streak['days'], heat, extensions, models, copy, lang, profile_spec.get('archetypes'))
+    if not role and not active:
+        archetype_name = ''
     art = glyphs(archetype_key, name, totals, year)
     days = copy['day_names'].split()
     weekdays = data.get('weekdays', [sum(row) for row in heat])
@@ -408,7 +580,8 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
         for i, row in enumerate(private_projects)
     ]
     visible_names = show_names or data.get('names') is True
-    months = month_values(data, cov['first_day'], cov['last_day'])
+    months = (month_values(data, period['since'], period['until'], observed_only=True)
+              if profile == 'marketing' else month_values(data, cov['first_day'], cov['last_day']))
     git = data.get('git')
     quarter_rows = []
     for key in ('first', 'last'):
@@ -418,21 +591,27 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
             'period': f"{row['since']} / {row['until']}" if row else '',
             'stats': [[row['prompts'], copy['prompts']], [row['days'], copy['days']]] if row else [],
         })
-    core_stats = [[totals['days'], copy['days']], [totals['prompts'], copy['prompts']]]
+    core_stats = [[totals[key], copy[key]] for key in ('days', 'prompts') if totals[key]]
     share_stats = core_stats
     fictional = copy['example'] if data.get('fictional') is True else ''
-    number = best_return or totals['prompts']
-    number_label = copy['one_project'] if best_return else prompts_label(number, lang)
+    number = best_return or totals['prompts'] or None
+    number_label = copy['one_project'] if best_return else prompts_label(number or 0, lang)
     number_text = returns_caption if best_return else prompt_caption
-    metrics = profile_metrics(data, profile, lang)
     highlight = next((item for item in metrics if item[0]), None)
     if highlight:
         number, number_label = highlight
         number_text = PROFILE_TONE[lang][tone].format(label=number_label)
-        share_stats = [highlight, core_stats[1]]
-    stickers = [[totals['days'], copy['days']], [totals['sessions'], copy['sessions']]]
-    if best_return or highlight:
+        share_stats = [highlight] + core_stats[-1:]
+    stickers = [[totals[key], copy[key]] for key in ('days', 'sessions') if totals[key]]
+    if totals['prompts'] and (best_return or highlight):
         stickers.insert(0, [totals['prompts'], prompts_label(totals['prompts'], lang)])
+    streak_entries = []
+    if streak['days']:
+        streak_entries.append(fact(copy['streak_days'], fmt(streak['days']), f"{streak['start']} / {streak['end']}"))
+    if longest:
+        streak_entries.append(fact(copy['longest'], f"{fmt(longest['hours'])} {copy['hours']}", longest['date']))
+    if biggest:
+        streak_entries.append(fact(copy['busiest'], fmt(biggest['prompts']), biggest['date']))
     slides = [
         slide(copy, 'cover', 'cover', name=name, sub=f"{copy['cover']} · {label}", art=art,
               example=fictional, number=number, number_label=number_label, year=year,
@@ -446,13 +625,7 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
         slide(copy, 'heat', 'heat', heat=heat, days=days, note=copy['heat_note'],
               entries=[fact(copy['peak'], f'{peak:02}:00' if peak is not None else copy['no_data']),
                        fact(copy['peak_day'], peak_day)]),
-        slide(copy, 'streak', 'results', entries=[
-            fact(copy['streak_days'], fmt(streak['days']), f"{streak['start']} / {streak['end']}" if streak['start'] else ''),
-            fact(copy['longest'], f"{fmt(longest['hours'])} {copy['hours']}" if longest else copy['no_data'],
-                 longest['date'] if longest else ''),
-            fact(copy['busiest'], fmt(biggest['prompts']) if biggest else copy['no_data'],
-                 biggest['date'] if biggest else ''),
-        ], note=copy['est']),
+        slide(copy, 'streak', 'results', entries=streak_entries, note=copy['est'] if longest else ''),
         slide(copy, 'models', 'results',
               entries=[fact(short(row['name'], 48) if row['name'] != 'unknown' else copy['no_data'],
                             f"{row['share']:.1%}", fmt(row['count'])) for row in models[:5]],
@@ -469,7 +642,7 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
               note=copy['work_note']),
         slide(copy, 'quarters', 'quarters', rows=quarter_rows, note=copy['quarter_note']),
         slide(copy, 'persona', 'persona', head=archetype_name, text=persona_caption, entries=bases,
-              note=copy['basis'], art=art),
+              note=profile_copy['basis'] if role else copy['basis'], art=art),
         slide(copy, 'memory', 'memory', cards=story, text=copy['missing_memory'], note=copy['memory_prompt'], art=art[8:19]),
         slide(copy, 'share', 'share', name=name, persona=archetype_name, art=art,
               example=fictional, sub=f"{copy['cover']} · {label}",
@@ -482,22 +655,60 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
             {'title': copy['signature'], 'date': '', 'url': 'https://t.me/ai_mind_set'},
         ]),
     ]
+    cards = {card['id']: card for card in slides}
     if visible_names:
-        projects = next(item for item in slides if item['id'] == 'projects')
-        projects['share'] = {**projects, 'entries': public_projects}
-        files = next(item for item in slides if item['id'] == 'files')
-        files['share'] = {**files, 'groups': files['groups'][:2]}
-    if metrics:
-        index = next(i for i, item in enumerate(slides) if item['id'] == 'files')
-        slides[index] = {
+        cards['projects']['share'] = {**cards['projects'], 'entries': public_projects}
+        cards['files']['share'] = {**cards['files'], 'groups': cards['files']['groups'][:2]}
+    cards['files']['groups'] = [group for group in cards['files']['groups'] if group[1]]
+    for key, present in {
+        'surprise': number is not None, 'months': any(value is not None for value in months) or bool(git and git['months']),
+        'heat': any(weekdays), 'streak': bool(streak_entries), 'models': bool(models),
+        'tools': bool(cards['tools']['entries']), 'projects': bool(project_list),
+        'files': bool(cards['files']['groups']),
+        'quarters': any(value for row in quarter_rows for value, _ in row['stats']),
+        'persona': bool(archetype_name), 'memory': bool(story or active),
+    }.items():
+        if not present:
+            cards.pop(key)
+    decisions = decision_log(data) if profile == 'founder' else []
+    if counts or decisions:
+        cards['profile'] = {
             'id': 'profile', 'type': 'results', 'title': profile_spec['title'][lang == 'en'],
             'entries': [fact(label, fmt(value)) for value, label in metrics],
+            'note': PROFILE_NOTES[lang][profile][tone == 'roast'],
         }
+        cards.pop('files', None)
+    if profile == 'dev':
+        dna = tool_dna(data, lang)
+        paths = file_paths(data, lang, visible_names)
+        if dna:
+            cards['tools'] = dna
+        if paths:
+            cards['file-paths'] = paths
+        if 'heat' in cards:
+            cards['heat']['hours'] = data.get('hours') or [sum(column) for column in zip(*heat)]
+    if profile == 'marketing':
+        if counts:
+            cards['profile'].update(type='funnel', title=profile_copy['funnel'],
+                                    ratio=ratio(counts, 'texts', 'campaigns', profile_copy['text_ratio'], lang))
+        if 'months' in cards and any(value is not None for value in months):
+            cards['months'].update(type='month-map', title=profile_copy['month_map'], note=profile_copy['month_map_note'])
+    if profile == 'founder' and 'profile' in cards:
+        cards['profile'].update(
+            type='register', ratio=ratio(counts, 'decisions', 'meetings', profile_copy['decision_ratio'], lang),
+            decisions=decisions, columns=[profile_copy[key] for key in ('metric', 'total', 'date', 'decision_label')],
+            share={'decisions': []})
+        if decisions:
+            cards['decision'] = {'id': 'decision', 'type': 'decision', 'title': profile_copy['decision'],
+                                 **decisions[0], 'share': {'label': '', 'date': ''}}
     if profile_spec:
         priority = profile_spec['order']
-        middle = slides[3:10]
-        middle.sort(key=lambda item: priority.index(item['id']) if item['id'] in priority else len(priority))
-        slides[3:10] = middle
+        opening = ('cover', 'surprise') if profile == 'marketing' else ('cover', 'surprise', 'months')
+        closing = ('persona', 'memory', 'share', 'next')
+        middle = [key for key in cards if key not in (*opening, *priority, *closing)]
+        slides = [cards[key] for key in (*opening, *priority, *middle, *closing) if key in cards]
+    else:
+        slides = list(cards.values())
     details = [
         copy['source'].format(kind={'claude-code': 'Claude Code', 'codex': 'Codex'}.get(kind, kind), **numbers)
         for kind, numbers in cov.get('by_source', {}).items()
@@ -583,7 +794,8 @@ def main(argv=None):
         payload['shareUrl'] = args.share_url
         copy = COPY[args.lang]
         shared = next(s for s in payload['slides'] if s['id'] == 'share')
-        caption = copy['caption'].format(archetype=shared['persona'])
+        caption = (copy['caption'].format(archetype=shared['persona']) if shared['persona'] else
+                   f"{copy['cover']} · {copy['signature']}")
         payload['caption'] = ' · '.join(filter(None, (shared['example'], caption,
             'https://wrapped.lab.aimindset.org/make/?utm_source=telegram&utm_medium=comment&utm_campaign=wrapped-2026&utm_content=share')))
         if args.cards:

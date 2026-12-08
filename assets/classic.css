@@ -64,6 +64,11 @@ body.classic:not(.png){background:#070707}
 .th-classic .heat-row i{width:70%}
 .th-classic .glyph-column.peak .chart-track i{background:var(--ink)}
 .th-classic .show-yours{border-block-style:solid}
+.th-classic:is(.t-register,.t-decision){font-variant-numeric:tabular-nums}
+.th-classic .register-totals tbody th{font-size:17px;font-weight:500}
+.th-classic .register-log td:last-child{font-weight:500}
+.th-classic .profile-ratio{justify-content:space-between;border-block:1px solid var(--line)}
+.th-classic .decision-line p{font-size:42px}
 
 .exported .th-classic .body{top:48px;bottom:48px}
 .exported .th-classic.t-cover .portrait{flex-basis:330px}
@@ -86,3 +91,5 @@ body.classic:not(.png){background:#070707}
 .th-classic.square .facts li{padding-block:3px}
 .th-classic.square .facts h3{font-size:16px}
 .th-classic.square .work-group .facts h3{font-size:12px}
+.th-classic.square .register-totals tbody th{font-size:13px}
+.th-classic.square .decision-line p{font-size:27px}

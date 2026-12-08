@@ -16,15 +16,22 @@
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  async function cardImage(index, format, includeNames = false) {
-    await document.fonts.ready;
-    const raw = data.slides[index];
-    let slide = includeNames ? raw : raw.share || raw;
+  function exportSlide(raw, includeNames) {
+    if (raw.id === 'decision' || raw.type === 'register') {
+      return {...raw, ...raw.share, hiddenDetails: true};
+    }
+    let slide = includeNames ? raw : {...raw, ...raw.share};
     if (!includeNames && raw.id === 'memory') slide = {...raw, cards: []};
     if (!includeNames && ['models', 'tools'].includes(raw.id) && raw.entries.length) {
       slide = {...raw, entries: [], hiddenDetails: true, note: ''};
     }
     if (!includeNames && raw.id === 'files') slide = {...slide, groups: []};
+    return slide;
+  }
+
+  async function cardImage(index, format, includeNames = false) {
+    await document.fonts.ready;
+    const slide = exportSlide(data.slides[index], includeNames);
     const holder = document.createElement('div');
     holder.innerHTML = slideHTML(slide, index, data.slides.length);
     const card = holder.firstElementChild;
@@ -79,10 +86,12 @@
       canvas.width = 2400;
       canvas.height = 1350;
       const ctx = fillBackground(canvas);
-      const columns = 7, gap = 20, left = 40;
-      const width = (canvas.width - 2 * left - (columns - 1) * gap) / columns;
-      const height = width * 16 / 9;
+      const columns = Math.min(7, data.slides.length), gap = 20;
       const rows = Math.ceil(data.slides.length / columns);
+      const width = Math.min((canvas.width - 80 - (columns - 1) * gap) / columns,
+        (canvas.height - 80 - (rows - 1) * gap) / rows * 9 / 16);
+      const height = width * 16 / 9;
+      const left = (canvas.width - columns * width - (columns - 1) * gap) / 2;
       const top = (canvas.height - rows * height - (rows - 1) * gap) / 2;
       for (let i = 0; i < data.slides.length; i++) {
         const img = await cardImage(i, 'story');
@@ -186,7 +195,7 @@
   }
 
   const defaults = ['share', 'cover', 'surprise', 'persona'].map(id => data.slides.findIndex(s => s.id === id));
-  const selected = [...defaults];
+  const selected = [...new Set([...defaults.filter(i => i >= 0), ...data.slides.keys()])].slice(0, 4);
   let bundle;
   function prepareBundle() {
     const indices = [...selected];
@@ -211,11 +220,12 @@
     const height = 1238, gap = 18, largeWidth = height * 9 / 16;
     const smallHeight = (height - gap * 2) / 3, smallWidth = smallHeight * 9 / 16;
     const left = (canvas.width - largeWidth - 20 - smallWidth) / 2;
+    const smallTop = 56 + (height - (cards.length - 1) * smallHeight - (cards.length - 2) * gap) / 2;
     for (const [i, card] of cards.entries()) {
       const url = URL.createObjectURL(card), img = new Image();
       try { await new Promise((resolve,reject) => { img.onload=resolve; img.onerror=reject; img.src=url; });
         if (i === 0) ctx.drawImage(img, left, 56, largeWidth, height);
-        else ctx.drawImage(img, left + largeWidth + 20, 56 + (i - 1) * (smallHeight + gap), smallWidth, smallHeight);
+        else ctx.drawImage(img, left + largeWidth + 20, smallTop + (i - 1) * (smallHeight + gap), smallWidth, smallHeight);
       } finally { URL.revokeObjectURL(url); }
     }
     if (data.credit) {
