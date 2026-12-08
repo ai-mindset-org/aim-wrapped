@@ -16,19 +16,20 @@
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  async function png(index, format, includeNames = false) {
+  async function cardImage(index, format, includeNames = false) {
     await document.fonts.ready;
     const raw = data.slides[index];
     let slide = includeNames ? raw : raw.share || raw;
     if (!includeNames && raw.id === 'memory') slide = {...raw, cards: []};
-    if (!includeNames && ['models', 'tools'].includes(raw.id)) slide = {...raw, entries: []};
+    if (!includeNames && ['models', 'tools'].includes(raw.id) && raw.entries.length) {
+      slide = {...raw, entries: [], hiddenDetails: true, note: ''};
+    }
     if (!includeNames && raw.id === 'files') slide = {...slide, groups: []};
     const holder = document.createElement('div');
     holder.innerHTML = slideHTML(slide, index, data.slides.length);
     const card = holder.firstElementChild;
     const square = format === 'square';
     const height = square ? 450 : 800;
-    const outputHeight = square ? 1080 : 1920;
     card.classList.add('cur');
     if (square) card.classList.add('square');
     card.querySelectorAll('[data-count]').forEach(node => { node.textContent = fmt(+node.dataset.count); });
@@ -41,14 +42,60 @@
       img.onerror = () => reject(new Error('Card image could not be decoded'));
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     });
+    return img;
+  }
+
+  function encodePNG(canvas) {
+    return new Promise((resolve, reject) =>
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png'));
+  }
+
+  async function png(index, format, includeNames = false) {
+    const img = await cardImage(index, format, includeNames);
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
-    canvas.height = outputHeight;
+    canvas.height = format === 'square' ? 1080 : 1920;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     if (!ctx.getImageData(0, 0, 1, 1).data[3]) throw new Error('Empty card image');
-    return await new Promise((resolve, reject) =>
-      canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png'));
+    return encodePNG(canvas);
+  }
+
+  function fillBackground(canvas) {
+    const ctx = canvas.getContext('2d');
+    const style = getComputedStyle(document.body);
+    ctx.fillStyle = style.getPropertyValue('--export-bg') || style.getPropertyValue('--ui');
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = style.getPropertyValue('--export-ink') || style.getPropertyValue('--ui-ink');
+    return ctx;
+  }
+
+  async function downloadBoard() {
+    if (exporting) return;
+    exporting = true;
+    status.textContent = L.busy;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 2400;
+      canvas.height = 1350;
+      const ctx = fillBackground(canvas);
+      const columns = 7, gap = 20, left = 40;
+      const width = (canvas.width - 2 * left - (columns - 1) * gap) / columns;
+      const height = width * 16 / 9;
+      const rows = Math.ceil(data.slides.length / columns);
+      const top = (canvas.height - rows * height - (rows - 1) * gap) / 2;
+      for (let i = 0; i < data.slides.length; i++) {
+        const img = await cardImage(i, 'story');
+        ctx.drawImage(img, left + i % columns * (width + gap),
+          top + Math.floor(i / columns) * (height + gap), width, height);
+      }
+      download(await encodePNG(canvas), 'aim-wrapped-board.png');
+      status.textContent = L.done;
+    } catch {
+      status.textContent = L.failed;
+    } finally {
+      exporting = false;
+    }
   }
 
   const crcTable = Array.from({length:256}, (_, n) => { for (let k=0;k<8;k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
@@ -159,10 +206,7 @@
   const caption = data.caption;
   async function collage(cards) {
     const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1350;
-    const ctx = canvas.getContext('2d');
-    const paper = data.theme === 'paper';
-    ctx.fillStyle = paper ? '#fbf7ed' : '#070707'; ctx.fillRect(0,0,1080,1350);
-    ctx.fillStyle = paper ? '#15140f' : '#f0efe9';
+    const ctx = fillBackground(canvas);
     await document.fonts.ready;
     const height = 1238, gap = 18, largeWidth = height * 9 / 16;
     const smallHeight = (height - gap * 2) / 3, smallWidth = smallHeight * 9 / 16;
@@ -177,7 +221,7 @@
     if (data.credit) {
       ctx.font = '20px "JetBrains Mono", monospace'; ctx.fillText(data.credit, left, 1325);
     }
-    return await new Promise((resolve,reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('PNG encoding failed')), 'image/png'));
+    return encodePNG(canvas);
   }
   const file = (blob, filename) => new File([blob], filename, {type:'image/png'});
   async function setImage() {
@@ -231,6 +275,7 @@
   $('#privacy-label').textContent = L.private;
   $('#select-all').textContent = L.all;
   $('#download-zip').textContent = L.zip;
+  $('#board-download').textContent = L.boardDownload;
   $('#list-close').setAttribute('aria-label', L.close);
   list.innerHTML = data.slides.map((s, i) => `<div class="list-row">
     <label><input type="checkbox" value="${i}"${s.id === 'memory' ? '' : ' checked'}> ${nn(i + 1)} · ${esc(s.title)}</label>
@@ -261,6 +306,7 @@
   $('#list-close').onclick = () => dialog.close();
   $('#select-all').onclick = () => list.querySelectorAll('input').forEach(node => { node.checked = true; });
   $('#download-zip').onclick = () => run(checked(), true);
+  $('#board-download').onclick = downloadBoard;
   list.onclick = event => {
     const copyButton = event.target.closest('[data-copy]');
     if (copyButton) copyImage(() => png(Number(copyButton.dataset.copy), 'story'), name(Number(copyButton.dataset.copy), 'story'));

@@ -10,6 +10,7 @@
   <main class="app">
     <nav class="rail" id="rail"></nav>
     <div class="stage">
+      <div class="board-grid" id="board" hidden></div>
       <div class="viewport" id="vp" tabindex="-1">
         <div class="deck" id="deck" aria-live="polite"></div>
         <div id="boot-screen" class="boot-screen" hidden>
@@ -28,6 +29,7 @@
       </nav>
       <div class="side" id="side">
         <div class="actions">
+          <button id="view-toggle" class="action" type="button" aria-controls="board vp" hidden></button>
           <button id="save" class="action" type="button"></button>
           <button id="list-open" class="action" type="button"></button>
           <button id="sound" class="action" type="button" aria-pressed="false"></button>
@@ -61,6 +63,7 @@
           <a id="comments-link" target="_blank" rel="noopener noreferrer"></a>
           <p id="comments-url"></p>
         </div>
+        <button type="button" id="board-download"></button>
         <fieldset class="formats">
           <legend id="format-label"></legend>
           <label><input type="radio" name="format" value="story" checked> 9:16</label>

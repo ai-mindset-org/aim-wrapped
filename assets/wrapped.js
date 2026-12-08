@@ -1,17 +1,20 @@
 /* AI Mindset Wrapped · card layout and offline presentation. */
 const Q = new URLSearchParams(location.search);
 const PNG = Q.has('png') || Q.has('card');
+const desktop = matchMedia('(min-width: 1100px)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const still = () => PNG || Q.has('still') || reducedMotion.matches;
 const locale = {
   ru: {
     save: 'картинка', share: 'поделиться картинкой', download: 'сохранить PNG', list: 'лист', sound: 'звук',
+    board: 'борд', deck: 'дека', boardDownload: 'сохранить борд PNG',
     coverage: 'покрытие', nav: 'навигация', screens: 'экраны', prev: 'назад', next: 'вперёд',
     start: 'нажми, чтобы начать · со звуком', silent: 'без звука', soundBlocked: 'звук заблокирован · нажми «звук»',
     title: 'выбери карточки', hint: 'отметь нужные карточки и выбери формат PNG.',
     private: 'включить названия проектов и файлов в PNG', all: 'выбрать все', zip: 'скачать ZIP',
     format: 'формат', both: 'оба', png: 'PNG', busy: 'готовлю картинки…', ready: 'картинка готова · нажми ещё раз',
     done: 'готово', empty: 'выбери хотя бы одну карточку', failed: 'не удалось создать PNG. Попробуй открыть файл в Chromium.',
+    exportHidden: 'подробности скрыты в PNG',
     shareFailed: 'системный шеринг недоступен · скачиваю PNG', months: 'запросы по месяцам', missing: 'нет данных',
     set: 'набор · выбери четыре карточки', setDownload: 'набор одной картинкой', setCopy: 'скопировать',
     setShare: 'поделиться набором', setReady: 'набор готов · нажми ещё раз', slot: 'карточка',
@@ -23,12 +26,14 @@ const locale = {
   },
   en: {
     save: 'image', share: 'share image', download: 'save PNG', list: 'list', sound: 'sound',
+    board: 'board', deck: 'deck', boardDownload: 'save board PNG',
     coverage: 'coverage', nav: 'navigation', screens: 'slides', prev: 'previous', next: 'next',
     start: 'tap to start · with sound', silent: 'without sound', soundBlocked: 'sound is blocked · tap “sound”',
     title: 'choose your cards', hint: 'select the cards and choose a PNG size.',
     private: 'include project and file names in PNGs', all: 'select all', zip: 'download ZIP',
     format: 'format', both: 'both', png: 'PNG', busy: 'creating images…', ready: 'image ready · tap again',
     done: 'done', empty: 'choose at least one card', failed: 'could not create PNG. Try opening the file in Chromium.',
+    exportHidden: 'details hidden in the PNG',
     shareFailed: 'sharing unavailable · saving PNG', months: 'prompts by month', missing: 'no data',
     set: 'set · choose four cards', setDownload: 'set as one image', setCopy: 'copy',
     setShare: 'share set', setReady: 'set ready · tap again', slot: 'card',
@@ -43,10 +48,13 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const data = window.__WRAPPED__;
 const L = locale[data.lang];
 const deckEl = $('#deck'), vp = $('#vp'), stage = $('.stage'), rail = $('#rail');
+const board = $('#board'), viewToggle = $('#view-toggle');
 const save = $('#save'), soundButton = $('#sound'), bootScreen = $('#boot-screen');
 const sound = createSound(!still() && Q.get('sound') !== '0');
 let els, cur = -1, timers = [], feedbackTimer;
 let gesture, moving = [], animations = [];
+const screenParam = new URLSearchParams(location.hash.slice(1)).get('s') ?? Q.get('s');
+let preferredView = Q.get('view') || (data.example && screenParam === null ? 'board' : 'deck');
 
 const esc = value => String(value ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const fmt = value => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -58,7 +66,7 @@ const bigSize = value => Math.min(152, 641 / (fmt(value).length - .35));
 const count = (value, delay) => ` data-count="${value}" data-d="${delay}">${fmt(value)}`;
 const head = title => `<h2 class="art-title"${A('up', 200)}>${esc(title)}</h2>`;
 const note = text => text ? `<p class="card-note"${A('up', 900)}>${esc(text)}</p>` : '';
-const empty = () => `<p class="empty-note"${A('up', 350)}>${esc(data.empty)}</p>`;
+const empty = (text = data.empty) => `<p class="empty-note"${A('up', 350)}>${esc(text)}</p>`;
 const art = (rows, cls = '') => `<pre class="code-art ${cls}" aria-hidden="true">${rows.map((row, i) =>
   `<span${A('wipe', 220 + i * 27)}>${esc(row).replace(/[+✦]/g, '<b>$&</b>')}</span>`).join('')}</pre>`;
 const stats = (items, delay = 400) => `<dl class="art-stats">${items.map(([value, label], i) =>
@@ -90,6 +98,7 @@ const portrait = (rows, stickers = []) => `<div class="portrait">
 </div>`;
 
 T.cover = s => `${metainfo(s)}
+  ${data.style === 'terminal' ? `<p class="terminal-prompt">$ wrapped --year ${esc(s.year)} <span aria-hidden="true"></span></p>` : ''}
   ${portrait(s.art, s.stickers)}
   <div class="cover-text" style="--name-size:${nameSize(s.name)}px;--number-size:${bigSize(s.number) * .55}px">
     <h1>${esc(s.name)}</h1>
@@ -120,7 +129,7 @@ T.heat = s => {
 };
 
 T.results = s => `${head(s.title)}${s.summary ? `<p class="summary"${A('up', 285)}>${esc(s.summary)}</p>` : ''}
-  ${facts(s.entries)}${note(s.note)}`;
+  ${s.hiddenDetails ? empty(L.exportHidden) : facts(s.entries)}${note(s.note)}`;
 
 T.groups = s => `${head(s.title)}<div class="work-groups">
   ${s.groups.map(([label, entries], i) => `<section class="work-group"${A('up', 350 + i * 110)}>
@@ -151,7 +160,9 @@ T.next = s => `${head(s.title)}<p class="reflection"${A('up', 340)}>${esc(s.text
       <span>${esc(item.title)}</span><span>${esc(item.date)} ↗</span></a></li>`).join('')}</ul>`;
 
 function slideHTML(s, i, n) {
-  const classes = `slide th-${data.theme} t-${s.type}`;
+  const classes = `slide th-${data.style} t-${s.type}`;
+  const final = s.id === 'share' || s.id === 'next';
+  const credit = final ? data.finalCredit : data.credit;
   return `<section class="${classes}" data-id="${esc(s.id)}" aria-label="${esc(s.title)}">
     <div class="guides" aria-hidden="true"><i></i><i></i></div>
     ${numberBackdrop(s)}
@@ -160,7 +171,7 @@ function slideHTML(s, i, n) {
       <span>${nn(i + 1)} / ${nn(n)}</span>
     </header>
     <div class="body">${T[s.type](s)}</div>
-    ${data.credit && s.id !== 'next' ? `<div class="wrapped-credit">${esc(data.credit)}</div>` : ''}
+    ${credit ? `<div class="wrapped-credit">${final ? `<img alt="" width="17" height="17" src="${data.logo}">` : ''}${esc(credit)}</div>` : ''}
   </section>`;
 }
 function render() {
@@ -169,6 +180,52 @@ function render() {
   els = [...deckEl.children];
   els.forEach(el => { el.inert = true; });
   rail.innerHTML = data.slides.map((s, i) => `<button type="button" data-i="${i}"><span>${nn(i + 1)}</span><span>${esc(s.title)}</span></button>`).join('');
+}
+
+function fitBoard() {
+  const width = board.firstElementChild?.getBoundingClientRect().width;
+  if (width) board.style.setProperty('--board-scale', width / 450);
+}
+
+function showView() {
+  const showBoard = desktop.matches && !PNG && preferredView === 'board';
+  if (showBoard) {
+    if (!board.children.length) {
+      const n = data.slides.length;
+      board.innerHTML = data.slides.map((s, i) => `<div class="board-tile">
+        <div class="board-frame" aria-hidden="true" inert>${slideHTML(s, i, n)}</div>
+        <button type="button" data-i="${i}" aria-label="${esc(i === 0 ? s.name : s.title)}"></button>
+      </div>`).join('');
+    }
+    if (!bootScreen.hidden) $('#boot-silent').click();
+    clearMovement();
+    gesture = null;
+    timers.forEach(clearTimeout);
+    timers = [];
+    sound.clear();
+  }
+  document.body.classList.toggle('board-view', showBoard);
+  board.hidden = !showBoard;
+  vp.hidden = showBoard;
+  save.hidden = showBoard;
+  viewToggle.hidden = !desktop.matches || PNG;
+  viewToggle.textContent = showBoard ? L.deck : L.board;
+  if (showBoard) fitBoard();
+  else {
+    fit();
+    if (cur >= 0) updateControls();
+  }
+}
+
+function setView(view, index) {
+  preferredView = view;
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set('view', view);
+    if (index !== undefined) url.hash = 's=' + (index + 1);
+    history.replaceState(null, '', url);
+  } catch {}
+  showView();
 }
 
 function clearMovement() {
@@ -194,8 +251,10 @@ function place(current, adjacent, edge, offset) {
 
 function settle(current, adjacent, edge, from, to) {
   place(current, adjacent, edge, to);
-  const duration = Math.max(170, 335 * Math.abs(to - from) / deckEl.offsetWidth);
-  const easing = getComputedStyle(vp).getPropertyValue('--ease').trim();
+  const style = getComputedStyle(vp);
+  const turn = parseFloat(style.getPropertyValue('--turn'));
+  const duration = Math.max(170, turn * Math.abs(to - from) / deckEl.offsetWidth);
+  const easing = style.getPropertyValue('--ease').trim();
   animations = moving.map((el, i) => {
     const base = i ? edge : 0;
     return el.animate([{transform: shift(from + base)}, {transform: shift(to + base)}],
@@ -207,7 +266,7 @@ function settle(current, adjacent, edge, from, to) {
   }, () => {});
 }
 
-function go(index, {user = false, offset = 0} = {}) {
+function go(index, {user = false, offset = 0, animate = true} = {}) {
   const i = Math.max(0, Math.min(els.length - 1, index));
   if (i === cur) return;
   clearMovement();
@@ -224,7 +283,7 @@ function go(index, {user = false, offset = 0} = {}) {
   timers.forEach(clearTimeout);
   timers = [];
   sound.clear();
-  if (previous && !still()) {
+  if (previous && animate && !still()) {
     const edge = direction * deckEl.offsetWidth;
     // The incoming card is now current; the outgoing card remains visible during the turn.
     previous.classList.add('adjacent');
@@ -367,6 +426,22 @@ function wire() {
     const row = event.target.closest('[data-i]');
     if (row) navigate(Number(row.dataset.i));
   };
+  viewToggle.onclick = () => {
+    if (board.hidden) {
+      setView('board');
+      board.querySelector(`[data-i="${cur}"]`)?.focus({preventScroll: true});
+    } else {
+      setView('deck');
+    }
+  };
+  board.onclick = event => {
+    const tile = event.target.closest('[data-i]');
+    if (!tile) return;
+    const index = Number(tile.dataset.i);
+    go(index, {animate: false});
+    setView('deck', index);
+    vp.focus({preventScroll: true});
+  };
   save.onclick = () => window.exportCards?.one(cur);
   soundButton.onclick = () => {
     sound.setEnabled(!sound.enabled);
@@ -374,7 +449,7 @@ function wire() {
     if (sound.enabled) sound.cue('tap');
   };
   addEventListener('keydown', event => {
-    if (!bootScreen.hidden || event.target.closest('dialog,input,textarea,select,[contenteditable]')
+    if (!board.hidden || !bootScreen.hidden || event.target.closest('dialog,input,textarea,select,[contenteditable]')
         || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target.closest('a,button') && [' ', 'Enter'].includes(event.key)) return;
     if (['ArrowRight', ' ', 'Enter', 'PageDown'].includes(event.key)) {
@@ -393,12 +468,13 @@ function wire() {
     if (event.target.closest('[data-set-copy]')) window.exportCards?.setCopy();
   });
   wireSwipe();
-  new ResizeObserver(fit).observe(stage);
+  new ResizeObserver(() => board.hidden ? fit() : fitBoard()).observe(stage);
+  desktop.addEventListener('change', showView);
 }
 
 async function boot() {
   document.body.classList.toggle('png', PNG);
-  document.body.classList.toggle('paper', data.theme === 'paper');
+  document.body.classList.add(data.style);
   document.documentElement.classList.toggle('still', still());
   save.textContent = L.save;
   $('#list-open').textContent = L.list;
@@ -413,12 +489,18 @@ async function boot() {
     button.textContent = sign;
   }
   rail.setAttribute('aria-label', L.screens);
+  board.setAttribute('aria-label', L.board);
+  board.setAttribute('role', 'group');
   $('#controls').setAttribute('aria-label', L.nav);
   $('#coverage summary').textContent = L.coverage;
   $('#coverage p').textContent = data.coverage.summary;
   $('#coverage ul').innerHTML = data.coverage.details.map(item => `<li>${esc(item)}</li>`).join('');
-  render(); wire(); fit();
-  const screen = Number(new URLSearchParams(location.hash.slice(1)).get('s') || Q.get('s') || 1);
+  render(); wire(); showView();
+  if (!board.hidden) {
+    sound.setEnabled(false, false);
+    updateSound();
+  }
+  const screen = Number(screenParam || 1);
   startPresentation(Number.isFinite(screen) ? Math.trunc(screen) - 1 : 0);
   await document.fonts.ready;
   window.wrappedReady = true;

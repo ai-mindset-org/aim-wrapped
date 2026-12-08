@@ -12,7 +12,7 @@
     "prompts": 1023,
     "words": 18601,
     "replies": 496,
-    "sessions": 86,
+    "sessions": 150,
     "active_hours_estimate": 87.3,
     "files_created": 22,
     "files_modified": 47,
@@ -379,36 +379,36 @@
   "projects": [
     {
       "name": "проект A",
-      "count": 33,
-      "returns": 32,
+      "count": 58,
+      "returns": 57,
       "private": true
     },
     {
       "name": "проект B",
-      "count": 23,
-      "returns": 22,
+      "count": 39,
+      "returns": 38,
       "private": true
     },
     {
       "name": "проект C",
-      "count": 15,
-      "returns": 14,
+      "count": 25,
+      "returns": 24,
       "private": true
     },
     {
       "name": "проект D",
-      "count": 8,
-      "returns": 7,
+      "count": 16,
+      "returns": 15,
       "private": true
     },
     {
       "name": "проект E",
-      "count": 7,
-      "returns": 6,
+      "count": 12,
+      "returns": 11,
       "private": true
     }
   ],
-  "project_returns": 81,
+  "project_returns": 145,
   "extensions": [
     {
       "name": ".md",
@@ -442,17 +442,24 @@
     }
   ],
   "coverage": {
-    "files_read": 86,
-    "files_total": 86,
+    "files_read": 150,
+    "files_total": 150,
     "first_day": "2026-01-10",
     "last_day": "2026-12-07",
     "by_source": {
       "codex": {
-        "files_read": 86,
-        "files_total": 86,
-        "sessions": 86
+        "files_read": 150,
+        "files_total": 150,
+        "sessions": 150
       }
     },
     "missing": {}
+  },
+  "profile_counts": {
+    "marketing": {
+      "texts": 64,
+      "campaigns": 12,
+      "channels": 5
+    }
   }
 }

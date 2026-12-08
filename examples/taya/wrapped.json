@@ -1,0 +1,469 @@
+{
+  "version": 1,
+  "fictional": true,
+  "name": "Тая Норд",
+  "names": false,
+  "period": {
+    "since": "2026-01-01",
+    "until": "2026-12-31"
+  },
+  "totals": {
+    "days": 145,
+    "prompts": 2046,
+    "words": 37202,
+    "replies": 496,
+    "sessions": 162,
+    "active_hours_estimate": 87.3,
+    "files_created": 14,
+    "files_modified": 21,
+    "mcp_calls": 160,
+    "tool_calls": 420,
+    "subagents": 5
+  },
+  "streak": {
+    "days": 14,
+    "start": "2026-10-04",
+    "end": "2026-10-17"
+  },
+  "months": {
+    "2026-01": {
+      "days": 4,
+      "prompts": 44,
+      "words": 798
+    },
+    "2026-02": {
+      "days": 7,
+      "prompts": 78,
+      "words": 1346
+    },
+    "2026-03": {
+      "days": 10,
+      "prompts": 150,
+      "words": 2796
+    },
+    "2026-04": {
+      "days": 10,
+      "prompts": 144,
+      "words": 2536
+    },
+    "2026-05": {
+      "days": 13,
+      "prompts": 188,
+      "words": 3452
+    },
+    "2026-06": {
+      "days": 12,
+      "prompts": 186,
+      "words": 3374
+    },
+    "2026-07": {
+      "days": 14,
+      "prompts": 146,
+      "words": 2572
+    },
+    "2026-08": {
+      "days": 19,
+      "prompts": 280,
+      "words": 4862
+    },
+    "2026-09": {
+      "days": 12,
+      "prompts": 226,
+      "words": 4180
+    },
+    "2026-10": {
+      "days": 20,
+      "prompts": 270,
+      "words": 4954
+    },
+    "2026-11": {
+      "days": 20,
+      "prompts": 306,
+      "words": 5760
+    },
+    "2026-12": {
+      "days": 4,
+      "prompts": 28,
+      "words": 572
+    }
+  },
+  "heatmap": [
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      36,
+      70,
+      52,
+      48,
+      38,
+      0,
+      48,
+      48,
+      50,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      32,
+      54,
+      54,
+      50,
+      52,
+      0,
+      64,
+      66,
+      64,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      36,
+      22,
+      40,
+      28,
+      40,
+      0,
+      30,
+      42,
+      48,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      22,
+      34,
+      22,
+      24,
+      16,
+      0,
+      24,
+      22,
+      14,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      14,
+      26,
+      18,
+      18,
+      26,
+      0,
+      16,
+      22,
+      16,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      34,
+      60,
+      42,
+      36,
+      40,
+      0,
+      44,
+      24,
+      32,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      30,
+      32,
+      50,
+      34,
+      30,
+      0,
+      32,
+      38,
+      42,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "hours": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    204,
+    298,
+    278,
+    238,
+    242,
+    0,
+    258,
+    262,
+    266,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "weekdays": [
+    390,
+    436,
+    286,
+    178,
+    156,
+    312,
+    288
+  ],
+  "peak_hour": 10,
+  "biggest_day": {
+    "date": "2026-03-25",
+    "prompts": 26
+  },
+  "longest_day": {
+    "date": "2026-11-12",
+    "hours": 2.85
+  },
+  "quarters": {
+    "first": {
+      "since": "2026-01-01",
+      "until": "2026-04-02",
+      "days": 22,
+      "prompts": 292,
+      "words": 5288
+    },
+    "last": {
+      "since": "2026-10-01",
+      "until": "2026-12-31",
+      "days": 44,
+      "prompts": 604,
+      "words": 11286
+    }
+  },
+  "models": [
+    {
+      "name": "GPT-5.2",
+      "count": 255,
+      "share": 0.5141
+    },
+    {
+      "name": "Claude Sonnet 4.5",
+      "count": 144,
+      "share": 0.2903
+    },
+    {
+      "name": "GPT-5.1",
+      "count": 97,
+      "share": 0.1956
+    }
+  ],
+  "tools": [
+    {
+      "name": "Read",
+      "count": 115
+    },
+    {
+      "name": "mcp__calendar__events",
+      "count": 70
+    },
+    {
+      "name": "mcp__search__query",
+      "count": 55
+    },
+    {
+      "name": "mcp__sheets__read",
+      "count": 35
+    },
+    {
+      "name": "Write",
+      "count": 25
+    }
+  ],
+  "mcp": [
+    {
+      "name": "calendar",
+      "count": 70
+    },
+    {
+      "name": "search",
+      "count": 55
+    },
+    {
+      "name": "sheets",
+      "count": 35
+    }
+  ],
+  "projects": [
+    {
+      "name": "проект A",
+      "count": 61,
+      "returns": 60,
+      "private": true
+    },
+    {
+      "name": "проект B",
+      "count": 43,
+      "returns": 42,
+      "private": true
+    },
+    {
+      "name": "проект C",
+      "count": 27,
+      "returns": 26,
+      "private": true
+    },
+    {
+      "name": "проект D",
+      "count": 19,
+      "returns": 18,
+      "private": true
+    },
+    {
+      "name": "проект E",
+      "count": 12,
+      "returns": 11,
+      "private": true
+    }
+  ],
+  "project_returns": 157,
+  "extensions": [
+    {
+      "name": ".md",
+      "count": 14
+    },
+    {
+      "name": ".csv",
+      "count": 8
+    },
+    {
+      "name": ".pdf",
+      "count": 7
+    },
+    {
+      "name": ".json",
+      "count": 6
+    }
+  ],
+  "languages": [
+    {
+      "name": "Markdown",
+      "count": 14
+    },
+    {
+      "name": "CSV",
+      "count": 8
+    }
+  ],
+  "coverage": {
+    "files_read": 162,
+    "files_total": 162,
+    "first_day": "2026-01-10",
+    "last_day": "2026-12-07",
+    "by_source": {
+      "codex": {
+        "files_read": 162,
+        "files_total": 162,
+        "sessions": 162
+      }
+    },
+    "missing": {}
+  },
+  "profile_counts": {
+    "founder": {
+      "decisions": 38,
+      "meetings": 76,
+      "people": 42
+    }
+  }
+}

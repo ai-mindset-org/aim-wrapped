@@ -14,13 +14,38 @@ import sys
 from collect import write_private
 
 
-__version__ = '0.2.2'
+__version__ = '0.3.0'
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
 PALETTE = ('#D92027', '#7BE8BC', '#FFC46B', '#B4A3FF', '#67D4FF', '#F986B6', '#C9E46D', '#F2A08B')
 LOCAL_URL = re.compile(r"url\(['\"]?(fonts/[\w.-]+)['\"]?\)")
 SCRIPT = re.compile(r'<script src="([\w.-]+)"></script>')
+THEME_STYLES = {'dark': 'aim', 'paper': 'paper'}
+STYLE_ACCENTS = {'terminal': '#7CFFB2', 'blue': '#9fdcff'}
+PROFILES = {
+    'dev': {
+        'style': 'terminal', 'order': ('profile', 'projects', 'tools'),
+        'archetypes': ('builder', 'night', 'regular', 'observer'),
+        'title': ('код и инструменты', 'code and tools'),
+        'metrics': {'commits': ('коммиты', 'commits'), 'repositories': ('репозитории', 'repositories'),
+                    'tool_calls': ('вызовы инструментов', 'tool calls')},
+    },
+    'marketing': {
+        'style': 'blue', 'order': ('profile', 'files', 'quarters'),
+        'archetypes': ('editor', 'connector', 'regular', 'observer'),
+        'title': ('тексты и кампании', 'texts and campaigns'),
+        'metrics': {'texts': ('тексты', 'texts'), 'campaigns': ('кампании', 'campaigns'),
+                    'channels': ('каналы', 'channels')},
+    },
+    'founder': {
+        'style': 'aim', 'order': ('profile', 'projects', 'quarters'),
+        'archetypes': ('connector', 'builder', 'regular', 'observer'),
+        'title': ('решения и встречи', 'decisions and meetings'),
+        'metrics': {'decisions': ('решения', 'decisions'), 'meetings': ('встречи', 'meetings'),
+                    'people': ('люди', 'people')},
+    },
+}
 
 COPY = {
     'ru': {
@@ -55,6 +80,7 @@ COPY = {
         'next_text': 'какой приём этого года ты возьмёшь в следующий?',
         'caption': 'мой год с AI · {archetype}. Собрано в AI Mindset Wrapped',
         'credit': 'собрано AI Mindset Wrapped', 'signature': 'AI Mindset Wrapped',
+        'final_credit': 'собрано skill AI Mindset Wrapped · wrapped.lab.aimindset.org',
         'conference': 'конференция «/рефлексия»', 'lab': 'мини-лаба «Мой 2026 {итоги}»',
         'coverage': '{files_read}/{files_total} файлов · {first} → {last}',
         'source': '{kind} · {files_read}/{files_total} файлов · {sessions} сессий',
@@ -91,6 +117,7 @@ COPY = {
         'next_text': 'which habit from this year will you take into the next?',
         'caption': 'my year with AI · {archetype}. Made with AI Mindset Wrapped',
         'credit': 'made with AI Mindset Wrapped', 'signature': 'AI Mindset Wrapped',
+        'final_credit': 'made with the AI Mindset Wrapped skill · wrapped.lab.aimindset.org',
         'conference': '“/reflection” conference', 'lab': '“My 2026 {recap}” mini-lab',
         'coverage': '{files_read}/{files_total} files · {first} → {last}',
         'source': '{kind} · {files_read}/{files_total} files · {sessions} sessions',
@@ -136,6 +163,19 @@ GAPS = {
     'history_only_sessions': ('сессий с запросами из истории Claude Code', 'sessions recovered from Claude Code history'),
     'unlogged_activity': ('произвольные правки могут отсутствовать в логах.', 'some edits may be absent from the logs.'),
     'git_unreadable_roots': ('репозиториев Git пропущено', 'git repositories skipped'),
+}
+
+PROFILE_TONE = {
+    'ru': {
+        'warm': 'вот сколько за год набралось в категории «{label}».',
+        'dry': '«{label}» · за выбранный период.',
+        'roast': '«{label}» · у календаря есть показания.',
+    },
+    'en': {
+        'warm': 'here’s what you tallied this year under “{label}”.',
+        'dry': '“{label}” · for the selected period.',
+        'roast': '“{label}” · your calendar has receipts.',
+    },
 }
 
 
@@ -193,7 +233,7 @@ def load_story(path):
     return result
 
 
-def archetype(totals, streak, heat, extensions, models, copy, lang):
+def archetype(totals, streak, heat, extensions, models, copy, lang, candidates=None):
     # Scoring approach adapted from Nate Herk’s claude-wrapped. See THIRD_PARTY.md.
     def clamp(value):
         return max(0, min(1, value))
@@ -213,7 +253,7 @@ def archetype(totals, streak, heat, extensions, models, copy, lang):
         'regular': cadence * .65 + activity * .35,
         'observer': .32,
     }
-    selected = max(scores, key=scores.get) if totals['prompts'] or totals['days'] else 'observer'
+    selected = max(candidates or scores, key=scores.get) if totals['prompts'] or totals['days'] else 'observer'
     work = {
         'night': (copy['changes'], fmt(files)), 'builder': (copy['changes'], fmt(files)),
         'editor': (copy['writing'], fmt(documents)), 'connector': (copy['mcp'], fmt(mcp)),
@@ -314,8 +354,30 @@ def tracked(url, location):
     return f'{url}?utm_source=github&utm_medium=skill&utm_campaign=wrapped-2026&utm_content={location}'
 
 
-def deck(data, story, lang, accent, theme, tone, credit, show_names=False):
+def profile_metrics(data, profile, lang):
+    spec = PROFILES.get(profile)
+    if not spec:
+        return []
+    if profile == 'dev':
+        git = data.get('git') or {}
+        repositories = git.get('repositories', 0) - git.get('unreadable', 0)
+        counts = {
+            'commits': git.get('commits') if repositories > 0 else None,
+            'repositories': repositories if repositories > 0 else None,
+            'tool_calls': data['totals'].get('tool_calls') if data['coverage']['files_read'] else None,
+        }
+    else:
+        groups = data.get('profile_counts')
+        counts = groups.get(profile) if isinstance(groups, dict) else None
+        if not isinstance(counts, dict):
+            return []
+    return [(counts[key], label[lang == 'en']) for key, label in spec['metrics'].items()
+            if type(counts.get(key)) is int and counts[key] >= 0]
+
+
+def deck(data, story, lang, accent, style, tone, credit, show_names=False, profile=None):
     copy = COPY[lang]
+    profile_spec = PROFILES.get(profile, {})
     prompt_caption, returns_caption, persona_caption = TONE[lang][tone]
     totals, period, cov = data['totals'], data['period'], data['coverage']
     year = period['until'][:4]
@@ -325,7 +387,8 @@ def deck(data, story, lang, accent, theme, tone, credit, show_names=False):
     heat = data['heatmap']
     streak = data['streak']
     models, extensions = data['models'], data.get('extensions', [])
-    archetype_key, archetype_name, bases = archetype(totals, streak['days'], heat, extensions, models, copy, lang)
+    archetype_key, archetype_name, bases = archetype(
+        totals, streak['days'], heat, extensions, models, copy, lang, profile_spec.get('archetypes'))
     art = glyphs(archetype_key, name, totals, year)
     days = copy['day_names'].split()
     weekdays = data.get('weekdays', [sum(row) for row in heat])
@@ -354,23 +417,30 @@ def deck(data, story, lang, accent, theme, tone, credit, show_names=False):
             'period': f"{row['since']} / {row['until']}" if row else '',
             'stats': [[row['prompts'], copy['prompts']], [row['days'], copy['days']]] if row else [],
         })
-    share_stats = [[totals['days'], copy['days']], [totals['prompts'], copy['prompts']]]
+    core_stats = [[totals['days'], copy['days']], [totals['prompts'], copy['prompts']]]
+    share_stats = core_stats
     fictional = copy['example'] if data.get('fictional') is True else ''
     number = best_return or totals['prompts']
-    number_label = (copy['one_project'] if best_return
-                    else prompts_label(number, lang))
+    number_label = copy['one_project'] if best_return else prompts_label(number, lang)
+    number_text = returns_caption if best_return else prompt_caption
+    metrics = profile_metrics(data, profile, lang)
+    highlight = next((item for item in metrics if item[0]), None)
+    if highlight:
+        number, number_label = highlight
+        number_text = PROFILE_TONE[lang][tone].format(label=number_label)
+        share_stats = [highlight, core_stats[1]]
     stickers = [[totals['days'], copy['days']], [totals['sessions'], copy['sessions']]]
-    if best_return:
+    if best_return or highlight:
         stickers.insert(0, [totals['prompts'], prompts_label(totals['prompts'], lang)])
     slides = [
         slide(copy, 'cover', 'cover', name=name, sub=f"{copy['cover']} · {label}", art=art,
-              example=fictional, number=number, number_label=number_label,
+              example=fictional, number=number, number_label=number_label, year=year,
               number_title=copy['surprise'], stickers=stickers, cta=copy['open']),
         slide(copy, 'surprise', 'big', number=number,
-              text=(returns_caption if best_return else prompt_caption) if totals['prompts'] or best_return else copy['empty'],
+              text=number_text if number else copy['empty'],
               note=window),
         slide(copy, 'months', 'metrics', values=months, note=copy['months_note'],
-              stats=share_stats, git=git['months'] if git else None,
+              stats=core_stats, git=git['months'] if git else None,
               git_note=f"{fmt(git['commits'])} · {copy['git_note']}" if git else ''),
         slide(copy, 'heat', 'heat', heat=heat, days=days, note=copy['heat_note'],
               entries=[fact(copy['peak'], f'{peak:02}:00' if peak is not None else copy['no_data']),
@@ -412,10 +482,21 @@ def deck(data, story, lang, accent, theme, tone, credit, show_names=False):
         ]),
     ]
     if visible_names:
-        projects = slides[7]
+        projects = next(item for item in slides if item['id'] == 'projects')
         projects['share'] = {**projects, 'entries': public_projects}
-        files = slides[8]
+        files = next(item for item in slides if item['id'] == 'files')
         files['share'] = {**files, 'groups': files['groups'][:2]}
+    if metrics:
+        index = next(i for i, item in enumerate(slides) if item['id'] == 'files')
+        slides[index] = {
+            'id': 'profile', 'type': 'results', 'title': profile_spec['title'][lang == 'en'],
+            'entries': [fact(label, fmt(value)) for value, label in metrics],
+        }
+    if profile_spec:
+        priority = profile_spec['order']
+        middle = slides[3:10]
+        middle.sort(key=lambda item: priority.index(item['id']) if item['id'] in priority else len(priority))
+        slides[3:10] = middle
     details = [
         copy['source'].format(kind={'claude-code': 'Claude Code', 'codex': 'Codex'}.get(kind, kind), **numbers)
         for kind, numbers in cov.get('by_source', {}).items()
@@ -428,8 +509,11 @@ def deck(data, story, lang, accent, theme, tone, credit, show_names=False):
             description = GAPS[key][lang == 'en']
             details.append(description if description.endswith('.') else f'{description} · {value}')
     return {
-        'title': f"{name} · {copy['cover']} {label}", 'version': __version__, 'lang': lang, 'theme': theme, 'accent': accent,
-        'label': label, 'credit': credit or '', 'slides': slides,
+        'title': f"{name} · {copy['cover']} {label}", 'version': __version__, 'lang': lang,
+        'theme': 'paper' if style == 'paper' else 'dark', 'style': style, 'accent': accent, 'profile': profile,
+        'label': label, 'credit': credit or '', 'slides': slides, 'example': bool(fictional),
+        'finalCredit': copy['final_credit'] if credit else '',
+        'logo': 'data:image/png;base64,' + base64.b64encode((ASSETS / 'logo.png').read_bytes()).decode('ascii') if credit else '',
         'empty': copy['empty'], 'noData': copy['no_data'], 'names': visible_names,
         'coverage': {'summary': copy['coverage'].format(first=cov['first_day'] or copy['no_data'],
                       last=cov['last_day'] or copy['no_data'], **cov), 'details': details},
@@ -462,7 +546,9 @@ def main(argv=None):
     parser.add_argument('story', nargs='?', type=Path)
     parser.add_argument('--demo', action='store_true')
     parser.add_argument('--accent', help='hex color, e.g. #7BE8BC')
-    parser.add_argument('--theme', choices=('dark', 'paper'), default='dark')
+    parser.add_argument('--theme', choices=THEME_STYLES, help='legacy alias for --style aim or paper')
+    parser.add_argument('--style', choices=('aim', 'terminal', 'blue', 'paper'))
+    parser.add_argument('--profile', choices=PROFILES)
     parser.add_argument('--tone', choices=('warm', 'dry', 'roast'), default='warm')
     parser.add_argument('--lang', choices=('ru', 'en'), default='ru')
     parser.add_argument('--no-brand', action='store_true')
@@ -484,9 +570,10 @@ def main(argv=None):
         story = load_story(story_path)
         name = data.get('name') or ''
         by_name = hashlib.sha256(name.encode()).digest()[0] % len(PALETTE)
-        accent = args.accent or PALETTE[by_name]
+        style = args.style or THEME_STYLES.get(args.theme) or PROFILES.get(args.profile, {}).get('style', 'aim')
+        accent = args.accent or STYLE_ACCENTS.get(style, PALETTE[by_name])
         credit = '' if args.no_brand else (args.links if args.links is not None else COPY[args.lang]['credit'])
-        payload = deck(data, story, args.lang, accent, args.theme, args.tone, credit, args.names)
+        payload = deck(data, story, args.lang, accent, style, args.tone, credit, args.names, args.profile)
         if not re.fullmatch(r'https?://[^\s]+', args.share_url):
             raise ValueError('--share-url must be an http or https address')
         payload['shareUrl'] = args.share_url
