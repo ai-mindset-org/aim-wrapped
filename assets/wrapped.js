@@ -526,7 +526,7 @@ boot();
   const rehome = () => {
     const sheet = [...document.querySelectorAll('dialog[open]')].find(d => d.matches(':modal'));
     const host = sheet || document.body;
-    if (canvas.parentNode !== host) host.append(canvas);
+    if (canvas.parentNode !== host) { host.append(canvas); start(); }
   };
   new MutationObserver(rehome).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
   const ctx = canvas.getContext('2d');
@@ -536,7 +536,7 @@ boot();
   const flakes = [], trail = [];
   function size() {
     dpr = Math.min(2, devicePixelRatio || 1); w = innerWidth; h = innerHeight;
-    canvas.width = w * dpr; canvas.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    canvas.width = w * dpr; canvas.height = h * dpr;
   }
   function spawn(px, py, n, burst = 0) {
     for (let i = 0; i < n && flakes.length < 180; i++) flakes.push({
@@ -547,7 +547,10 @@ boot();
     });
   }
   function frame(t) {
-    ctx.clearRect(0, 0, w, h);
+    /* v0.6.2: холст внутри въезжающего листа смещён на время анимации – рисуем в координатах окна с поправкой */
+    const box = canvas.getBoundingClientRect();
+    ctx.setTransform(dpr, 0, 0, dpr, -box.left * dpr, -box.top * dpr);
+    ctx.clearRect(box.left, box.top, w, h);
     if (inside) trail.push({ x, y }); else trail.shift();
     if (trail.length > 14) trail.shift();
     ctx.lineCap = 'round';
