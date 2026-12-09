@@ -559,3 +559,18 @@ body.png .toolbar,body.png .rail{display:none}
   .app *{animation-duration:0s!important;transition:none!important}
   .caret{display:none}
 }
+/* v0.6.1 · редкие экраны: содержимое стоит в середине свободного места, подпись и «возьми» внизу, цифры крупнее */
+.slide:not(.t-cover,.t-big,.t-share) .body{display:flex;flex-direction:column}
+.slide:not(.t-cover,.t-big,.t-share) .body>*{flex:none}
+.slide:not(.t-cover,.t-big,.t-share) .body>.art-title{padding-bottom:18px}
+.slide:not(.t-cover,.t-big,.t-share) .body>.art-title+*{margin-top:auto!important}
+.slide:not(.t-cover,.t-big,.t-share) .body>:not(.art-note,.use,.kick,.art-title)+:is(.art-note,.use){margin-top:auto!important}
+.slide:not(.t-cover,.t-big,.t-share) .body>:last-child:not(.art-note,.use,.stk){margin-bottom:auto!important}
+.t-voice .voice-list li b{font-size:64px;line-height:1}
+.t-voice .voice-list li span{font-size:22px}
+.t-receipt .receipt-grid li{min-height:118px}
+.t-receipt .receipt-grid b{font-size:min(50px,calc(255px / var(--len,5)))}
+.receipt-grid b,.funnel-grid b{white-space:nowrap}
+.funnel-grid b{font-size:min(36px,calc(255px / var(--len,5)))}
+.t-persona .persona-evidence b{font-size:28px}
+.t-persona .persona-evidence span{font-size:17px}

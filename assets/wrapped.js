@@ -143,7 +143,7 @@ T.clock = s => {
     </div>${s.estimate == null ? '' : `<div class="clock-total"${A('up', 950)}><b>${fmt(s.estimate)}</b> ${t('ч · оценка активного времени', 'h · estimated active time')}</div>`}${note(s)}`;
 };
 
-const tile = (row, i, style = '') => `<li${A('flip', 335 + i * 110, style)}><h3>${esc(row.title)}</h3><b>${esc(row.value)}</b></li>`;
+const tile = (row, i, style = '') => `<li${A('flip', 335 + i * 110, style)}><h3>${esc(row.title)}</h3><b style="--len:${String(row.value ?? '').length || 1}">${esc(row.value)}</b></li>`;
 T.receipt = s => `${head(s)}<ul class="receipt-grid">${s.entries.map((row, i) => tile(row, i)).join('')}</ul>${note(s)}`;
 T.funnel = s => `${head(s)}<ol class="funnel-grid">${s.entries.map((row, i) => tile(row, i, `--route:${100 - i * 9}%`)).join('')}</ol>
   ${s.ratio ? `<p class="funnel-ratio"${A('up', 870)}><b>${esc(s.ratio.value)}</b><span>${esc(s.ratio.title)}</span></p>` : ''}${note(s)}`;

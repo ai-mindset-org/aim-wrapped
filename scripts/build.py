@@ -15,7 +15,7 @@ import sys
 from collect import project_letter, write_private
 
 
-__version__ = '0.6.0'
+__version__ = '0.6.1'
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
@@ -235,6 +235,23 @@ def short(text, limit):
     return text if len(text) <= limit else text[:limit - 1].rstrip() + '…'
 
 
+RU_FORMS = {'prompts': ('запрос', 'запроса', 'запросов'), 'days': ('день с AI', 'дня с AI', 'дней с AI'),
+            'sessions': ('сессия', 'сессии', 'сессий')}
+
+
+def count_label(key, number, copy, lang):
+    """Подпись к числу с русским склонением: 323 дня с AI, 21 сессия."""
+    forms = RU_FORMS.get(key)
+    if lang == 'en' or not forms or not isinstance(number, int):
+        return copy[key]
+    if number % 100 not in range(11, 15):
+        if number % 10 == 1:
+            return forms[0]
+        if number % 10 in (2, 3, 4):
+            return forms[1]
+    return forms[2]
+
+
 def prompts_label(number, lang):
     if lang == 'en':
         return 'prompt' if number == 1 else 'prompts'
@@ -304,7 +321,7 @@ def archetype(totals, streak, heat, extensions, models, copy, lang, candidates=N
     work = {
         'night': (copy['changes'], fmt(files)), 'builder': (copy['changes'], fmt(files)),
         'editor': (copy['writing'], fmt(documents)), 'connector': (copy['mcp'], fmt(mcp)),
-        'regular': (copy['days'], fmt(totals['days'])), 'observer': (copy['versions'], fmt(len(models))),
+        'regular': (count_label('days', totals['days'], copy, lang), fmt(totals['days'])), 'observer': (copy['versions'], fmt(len(models))),
     }
     bases = [fact(copy['night'], f'{night:.0%}' if totals['prompts'] else copy['no_data']),
              fact(copy['streak_days'], fmt(streak)), fact(*work[selected])]
@@ -428,7 +445,25 @@ def ratio(counts, numerator, denominator, title, lang):
         return None
     value = counts[numerator] / counts[denominator]
     text = '<0.01' if 0 < value < .01 else f'{value:.2f}'.rstrip('0').rstrip('.')
+    forms = RATIO_FORMS.get(title)
+    if lang == 'ru' and forms:
+        # дробь берёт родительный единственного: 5,33 текста; целое склоняется по числу: 3 текста, 5 текстов
+        whole = '.' not in text and text.isdigit()
+        title = plural_ru(int(text), forms) if whole else forms[1]
     return fact(title, text.replace('.', ',') if lang == 'ru' else text)
+
+
+RATIO_FORMS = {'текстов на кампанию': ('текст на кампанию', 'текста на кампанию', 'текстов на кампанию'),
+               'решений на встречу': ('решение на встречу', 'решения на встречу', 'решений на встречу')}
+
+
+def plural_ru(number, forms):
+    if number % 100 not in range(11, 15):
+        if number % 10 == 1:
+            return forms[0]
+        if number % 10 in (2, 3, 4):
+            return forms[1]
+    return forms[2]
 
 
 def valid_rank(rows):
@@ -558,7 +593,7 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
     labels = profile_spec.get('metrics', {})
     metrics = [(value, labels[key][lang == 'en']) for key, value in counts.items()]
     prompt_caption, returns_caption, persona_caption = TONE[lang][tone]
-    core = [(totals[key], copy[key]) for key in ('prompts', 'days', 'sessions') if totals.get(key)]
+    core = [(totals[key], count_label(key, totals[key], copy, lang)) for key in ('prompts', 'days', 'sessions') if totals.get(key)]
     highlight = next((pair for key, pair in zip(counts, metrics) if key != 'thoughts' and pair[0]), None)
     if highlight:
         number, unit = highlight
@@ -642,7 +677,7 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
         elif projects:
             children.append(node(t('рабочих папок', 'work folders'), len(projects)))
         if type(values.get('days')) is int:
-            children.append(node(copy['days'], values['days']))
+            children.append(node(count_label('days', values['days'], copy, lang), values['days']))
         month_rows.append({'date': month, 'value': value})
         month_branches.append(node(month, value, children))
     if visible_names and not month_projects:
@@ -684,7 +719,7 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
         peak_label = f'{peak:02}:00'
         estimate = totals.get('active_hours_estimate')
         add('clock', 'clock', t('часы, в которые ты работал с AI', 'when you worked with AI'),
-            hours=hours, peak=peak_label, estimate=estimate if estimate else None,
+            hours=hours, peak=peak_label, estimate=round(estimate) if estimate else None,
             kicker=t('у запросов есть свой час', 'prompts have a favourite hour'),
             note=(copy['est'] if estimate else t('запросы по местному времени.', 'prompts in local time.')),
             branches=[node(f'{hour:02}:00', value) for hour, value in enumerate(hours) if value],
@@ -769,7 +804,7 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
             reads = t('обращения из логов', 'recorded accesses')
             def voice_entries(named):
                 return [fact(short(row.get('name') or 'voice.md', 40) if named else 'voice.md',
-                             fmt(row['reads']), reads) for row in voice[:5] if type(row.get('reads')) is int]
+                             fmt(row['reads']), reads) for row in voice[:5] if type(row.get('reads')) is int and row['reads'] > 0]
             entries = voice_entries(visible_names)
             if entries:
                 add('voice', 'voice', t('файл голоса', 'voice file'), entries=entries,
