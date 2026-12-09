@@ -1,5 +1,7 @@
 /* AIM Wrapped · бумага, механические щелчки, подложка из аккордов, комната (реверб) и финальный аккорд */
 const SoundContext = window.AudioContext || window.webkitAudioContext;
+// Автотесты (Playwright, WebKit) звук не выводят: WebKit на macOS не слушает --mute-audio.
+const ROBOT = typeof navigator !== 'undefined' && navigator.webdriver === true;
 const SOUND_PREF = 'aim-personal-wrapped-sound-v1';
 
 function createSound(allowed, muted = false) {
@@ -16,7 +18,7 @@ function createSound(allowed, muted = false) {
       if (!ctx) {
         ctx = new SoundContext();
         master = ctx.createGain();
-        master.gain.value = 0.9;
+        master.gain.value = ROBOT ? 0 : 0.72; // v0.7.2: тише и мягче, по отзыву команды
         compressor = ctx.createDynamicsCompressor();
         compressor.threshold.value = -14;
         compressor.ratio.value = 4;
@@ -42,7 +44,7 @@ function createSound(allowed, muted = false) {
       if (!silentAudio) {
         silentAudio = document.createElement('audio');
         silentAudio.src = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
-        silentAudio.loop = true; silentAudio.playsInline = true; silentAudio.volume = 0.001;
+        silentAudio.loop = true; silentAudio.playsInline = true; silentAudio.volume = ROBOT ? 0 : 0.001; silentAudio.muted = ROBOT;
         silentAudio.hidden = true; document.body.append(silentAudio);
       }
       silentAudio.play()?.catch(() => {});

@@ -2,7 +2,7 @@
 name: aim-wrapped
 description: "Build a personal, offline year-in-review deck from local Claude Code and Codex logs. Use for «сделай Wrapped», «мой год с AI» or /aim-wrapped. Includes developer, marketer and founder profiles, Memory Mode, PNG and MP4 export."
 metadata:
-  version: "0.7.1"
+  version: "0.7.2"
 ---
 
 # AI Mindset Wrapped
