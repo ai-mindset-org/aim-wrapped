@@ -10,6 +10,8 @@ AI Mindset Wrapped v0.6.2 собирает личные итоги из лока
   <a href="https://wrapped.lab.aimindset.org/examples/taya/"><img src="docs/taya-01.jpg" width="30%" alt="Тая Норд, основатель: обложка личной деки"></a>
 </p>
 
+<p><img src="docs/inside.jpg" width="92%" alt="По три экрана из каждого примера: ДНК инструментов, часы и архетип у Миры; путь от мысли до канала, крючок года и архетип у Льва; журнал решений, решение года и архетип у Таи"></p>
+
 | Пример | Что внутри |
 | --- | --- |
 | [Мира · разработчик](https://wrapped.lab.aimindset.org/examples/mira/) · `out/examples/mira/index.html` | Зелёный терминал, ДНК инструментов, команды внутри ветки, файлы и форматы |
