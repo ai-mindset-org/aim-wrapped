@@ -3,7 +3,7 @@
 
 import argparse
 import base64
-from datetime import date
+from datetime import date, timedelta
 import hashlib
 import html
 import json
@@ -15,33 +15,30 @@ import sys
 from collect import project_letter, write_private
 
 
-__version__ = '0.5.0'
+__version__ = '0.6.0'
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
 PALETTE = ('#D92027', '#7BE8BC', '#FFC46B', '#B4A3FF', '#67D4FF', '#F986B6', '#C9E46D', '#F2A08B')
-LOCAL_URL = re.compile(r"url\(['\"]?(fonts/[\w.-]+)['\"]?\)")
+LOCAL_URL = re.compile(r"url\(['\"]?((?:fonts|cursor)/[\w.-]+)['\"]?\)")
 SCRIPT = re.compile(r'<script src="([\w.-]+)"></script>')
 THEME_STYLES = {'dark': 'aim', 'paper': 'paper'}
 STYLE_ACCENTS = {'terminal': '#7CFFB2', 'blue': '#9fdcff', 'native': '#78cff0', 'classic': '#D92027'}
-STYLE_SHEETS = {'native': 'native.css', 'classic': 'classic.css'}
+STYLES = ('classic', 'terminal', 'native', 'aim', 'blue', 'paper')
 PROFILES = {
     'dev': {
-        'style': 'terminal', 'order': ('profile', 'tools', 'file-paths', 'heat', 'projects'),
         'archetypes': ('builder', 'night', 'regular', 'observer'),
         'title': ('код и инструменты', 'code and tools'),
         'metrics': {'commits': ('коммиты', 'commits'), 'repositories': ('репозитории', 'repositories'),
                     'tool_calls': ('вызовы инструментов', 'tool calls')},
     },
     'marketing': {
-        'style': 'native', 'order': ('profile', 'months', 'quarters'),
         'archetypes': ('editor', 'connector', 'regular', 'observer'),
         'title': ('тексты и кампании', 'texts and campaigns'),
-        'metrics': {'texts': ('тексты', 'texts'), 'campaigns': ('кампании', 'campaigns'),
+        'metrics': {'thoughts': ('мысли', 'ideas'), 'texts': ('тексты', 'texts'), 'campaigns': ('кампании', 'campaigns'),
                     'channels': ('каналы', 'channels')},
     },
     'founder': {
-        'style': 'classic', 'order': ('profile', 'decision', 'projects', 'quarters'),
         'archetypes': ('connector', 'builder', 'regular', 'observer'),
         'title': ('журнал решений', 'decision register'),
         'metrics': {'decisions': ('решения', 'decisions'), 'meetings': ('встречи', 'meetings'),
@@ -55,7 +52,7 @@ PROFILE_COPY = {
         'dna_note': 'доля от всех вызовов инструментов за период.',
         'file_paths': 'файлы, от которых не оторваться', 'file_alias': 'файл {letter}',
         'file_note': 'создания и правки одного и того же файла в логах.',
-        'funnel': 'от текста до канала', 'month_map': 'карта месяцев',
+        'funnel': 'от мысли до канала', 'month_map': 'карта месяцев',
         'month_map_note': 'запросы к AI по календарным месяцам. Точка – в отчёте нет значения.',
         'text_ratio': 'текстов на кампанию', 'decision_ratio': 'решений на встречу',
         'decision': 'решение года', 'date': 'дата', 'decision_label': 'решение',
@@ -71,7 +68,7 @@ PROFILE_COPY = {
         'dna_note': 'share of all tool calls in the selected period.',
         'file_paths': 'files you kept coming back to', 'file_alias': 'file {letter}',
         'file_note': 'recorded creations and edits of the same file.',
-        'funnel': 'from drafts to channels', 'month_map': 'month map',
+        'funnel': 'from ideas to channels', 'month_map': 'month map',
         'month_map_note': 'AI prompts by calendar month. A dot marks a missing value.',
         'text_ratio': 'drafts per campaign', 'decision_ratio': 'decisions per meeting',
         'decision': 'decision of the year', 'date': 'date', 'decision_label': 'decision',
@@ -132,10 +129,8 @@ COPY = {
         'missing_memory': 'вспомни один момент, когда AI поменял ход конкретной задачи.',
         'memory_prompt': 'что ты тогда сделал по-другому?', 'share_cta': 'поделиться картинкой',
         'next_text': 'какой приём этого года ты возьмёшь в следующий?',
-        'caption': 'мой год с AI · {archetype}. Собрано в AI Mindset Wrapped',
-        'credit': 'собрано AI Mindset Wrapped', 'signature': 'AI Mindset Wrapped',
-        'final_credit': 'собрано skill AI Mindset Wrapped · wrapped.lab.aimindset.org',
-        'conference': 'конференция «/рефлексия»', 'lab': 'мини-лаба «Мой 2026 {итоги}»',
+        'caption': 'мой год с AI · {archetype}',
+        'credit': 'собрано skill AI Mindset Wrapped', 'signature': 'AI Mindset Wrapped',
         'coverage': '{files_read}/{files_total} файлов · {first} → {last}',
         'source': '{kind} · {files_read}/{files_total} файлов · {sessions} сессий',
     },
@@ -169,10 +164,8 @@ COPY = {
         'missing_memory': 'think of one moment when AI changed the course of a particular task.',
         'memory_prompt': 'what did you do differently?', 'share_cta': 'share image',
         'next_text': 'which habit from this year will you take into the next?',
-        'caption': 'my year with AI · {archetype}. Made with AI Mindset Wrapped',
-        'credit': 'made with AI Mindset Wrapped', 'signature': 'AI Mindset Wrapped',
-        'final_credit': 'made with the AI Mindset Wrapped skill · wrapped.lab.aimindset.org',
-        'conference': '“/reflection” conference', 'lab': '“My 2026 {recap}” mini-lab',
+        'caption': 'my year with AI · {archetype}',
+        'credit': 'made with the AI Mindset Wrapped skill', 'signature': 'AI Mindset Wrapped',
         'coverage': '{files_read}/{files_total} files · {first} → {last}',
         'source': '{kind} · {files_read}/{files_total} files · {sessions} sessions',
     },
@@ -376,34 +369,6 @@ def fact(title, value='', text=''):
     return {'title': title, 'value': str(value), 'text': text}
 
 
-def slide(copy, key, kind, **fields):
-    return {'id': key, 'title': copy[key], 'type': kind, **fields}
-
-
-def rank_rows(rows, limit=5):
-    return [fact(short(row['name'], 48), fmt(row['count'])) for row in rows[:limit]]
-
-
-def month_values(data, start, end, observed_only=False):
-    if not start or not end:
-        return [None] * 12
-    start, end = max(start, data['period']['since']), min(end, data['period']['until'])
-    result = [None] * 12
-    values = data.get('months', {})
-    for year in range(int(start[:4]), int(end[:4]) + 1):
-        for index in range(12):
-            month = f'{year}-{index + 1:02}'
-            if start[:7] <= month <= end[:7]:
-                count = values.get(month, {}).get('prompts', None if observed_only else 0)
-                if type(count) is int and count >= 0:
-                    result[index] = (result[index] or 0) + count
-    return result
-
-
-def tracked(url, location):
-    return f'{url}?utm_source=github&utm_medium=skill&utm_campaign=wrapped-2026&utm_content={location}'
-
-
 def profile_counts(data, profile):
     spec = PROFILES.get(profile)
     if not spec:
@@ -476,7 +441,7 @@ def valid_rank(rows):
 def tool_dna(data, lang):
     copy = PROFILE_COPY[lang]
     total = data['totals'].get('tool_calls', 0)
-    rows = valid_rank(data['tools'])[:5]
+    rows = valid_rank(data.get('tools', []))[:5]
     shown = sum(row['count'] for row in rows)
     if not rows or type(total) is not int or shown > total:
         return None
@@ -506,14 +471,10 @@ def file_paths(data, lang, visible_names):
     entries, redacted = [], []
     for i, row in enumerate(rows):
         alias = copy['file_alias'].format(letter=project_letter(i))
-        project = row.get('project')
-        if type(project) is int and 0 <= project < len(data['projects']):
-            alias = f"{COPY[lang]['project'].format(letter=project_letter(project))} / {alias}"
         path = row.get('path') or row.get('name')
         redacted.append(fact(alias, fmt(row['count'])))
         entries.append(fact(short(path, 90), fmt(row['count'])) if visible_names and path else redacted[-1])
-    return {'id': 'file-paths', 'type': 'paths', 'title': copy['file_paths'], 'note': note,
-            'entries': entries, 'share': {'entries': redacted}}
+    return entries, redacted, note
 
 
 def decision_log(data):
@@ -541,209 +502,384 @@ def decision_log(data):
     return decisions
 
 
+def loc(lang, ru, en):
+    return en if lang == 'en' else ru
+
+
+def node(title, value=None, children=None):
+    row = {'t': title}
+    if value is not None:
+        row['v'] = value
+    if children:
+        row['nodes'] = children
+    return row
+
+
+def fact_nodes(entries):
+    return [node(row['title'], row['value'], [node(row['text'])] if row.get('text') else None)
+            for row in entries]
+
+
+def valid_daily(values, period):
+    result = {}
+    for key, value in values.items():
+        try:
+            day = date.fromisoformat(key)
+        except (ValueError, TypeError):
+            continue
+        if period['since'] <= day.isoformat() <= period['until'] and type(value) is int and value >= 0:
+            result[day] = value
+    return result
+
+
+def calendar_rows(values):
+    """Monday to Sunday, grouped by the month containing the start of the week."""
+    first, last = min(values), max(values)
+    start = first - timedelta(days=first.weekday())
+    return [{'date': (start + timedelta(days=offset)).isoformat(),
+             'days': [values.get(start + timedelta(days=offset + day)) for day in range(7)]}
+            for offset in range(0, (last - start).days + 1, 7)]
+
+
 def deck(data, story, lang, accent, style, tone, credit, show_names=False, profile=None):
-    copy = COPY[lang]
-    profile_copy = PROFILE_COPY[lang]
-    profile_spec = PROFILES.get(profile, {})
-    prompt_caption, returns_caption, persona_caption = TONE[lang][tone]
-    totals, period, cov = data['totals'], data['period'], data['coverage']
-    year = period['until'][:4]
-    label = year if period['since'][:4] == year else f"{period['since'][:4]}–{year}"
+    copy, roles = COPY[lang], PROFILE_COPY[lang]
+    def t(ru, en):
+        return loc(lang, ru, en)
+
+    totals, period, coverage = data['totals'], data['period'], data['coverage']
+    year, first_year = period['until'][:4], period['since'][:4]
+    label = year if first_year == year else f'{first_year}–{year}'
     name = short(data.get('name') or copy['you'], 44)
     window = f"{period['since']} / {period['until']}"
-    heat = data['heatmap']
-    streak = data['streak']
-    models, extensions = data['models'], data.get('extensions', [])
-    counts = profile_counts(data, profile)
-    metrics = [(value, profile_spec['metrics'][key][lang == 'en']) for key, value in counts.items()]
-    role = role_archetype(profile, counts, totals, heat, metrics, lang)
-    active = bool(totals['prompts'] or totals['days'])
-    archetype_key, archetype_name, bases = role or archetype(
-        totals, streak['days'], heat, extensions, models, copy, lang, profile_spec.get('archetypes'))
-    if not role and not active:
-        archetype_name = ''
-    art = glyphs(archetype_key, name, totals, year)
-    days = copy['day_names'].split()
-    weekdays = data.get('weekdays', [sum(row) for row in heat])
-    peak_day = days[weekdays.index(max(weekdays))] if any(weekdays) else copy['no_data']
-    peak = data['peak_hour']
-    longest, biggest = data.get('longest_day'), data['biggest_day']
-    project_list = data['projects'][:5]
-    returns = [row.get('returns', max(0, row['count'] - 1)) for row in project_list]
-    best_return = max(returns, default=0)
-    private_projects = [
-        fact(short(row['name'], 48), fmt(row['count']), f"{fmt(returns[i])} {copy['returns']}")
-        for i, row in enumerate(project_list)
-    ]
-    public_projects = [
-        {**row, 'title': copy['project'].format(letter=project_letter(i))}
-        for i, row in enumerate(private_projects)
-    ]
-    visible_names = show_names or data.get('names') is True
-    months = (month_values(data, period['since'], period['until'], observed_only=True)
-              if profile == 'marketing' else month_values(data, cov['first_day'], cov['last_day']))
-    git = data.get('git')
-    quarter_rows = []
-    for key in ('first', 'last'):
-        row = data.get('quarters', {}).get(key)
-        quarter_rows.append({
-            'title': copy[key],
-            'period': f"{row['since']} / {row['until']}" if row else '',
-            'stats': [[row['prompts'], copy['prompts']], [row['days'], copy['days']]] if row else [],
-        })
-    core_stats = [[totals[key], copy[key]] for key in ('days', 'prompts') if totals[key]]
-    share_stats = core_stats
     fictional = copy['example'] if data.get('fictional') is True else ''
-    number = best_return or totals['prompts'] or None
-    number_label = copy['one_project'] if best_return else prompts_label(number or 0, lang)
-    number_text = returns_caption if best_return else prompt_caption
-    highlight = next((item for item in metrics if item[0]), None)
+    visible_names = show_names or data.get('names') is True
+    counts, heat = profile_counts(data, profile), data['heatmap']
+    profile_spec = PROFILES.get(profile, {})
+    labels = profile_spec.get('metrics', {})
+    metrics = [(value, labels[key][lang == 'en']) for key, value in counts.items()]
+    prompt_caption, returns_caption, persona_caption = TONE[lang][tone]
+    core = [(totals[key], copy[key]) for key in ('prompts', 'days', 'sessions') if totals.get(key)]
+    highlight = next((pair for key, pair in zip(counts, metrics) if key != 'thoughts' and pair[0]), None)
     if highlight:
-        number, number_label = highlight
-        number_text = PROFILE_TONE[lang][tone].format(label=number_label)
-        share_stats = [highlight] + core_stats[-1:]
-    stickers = [[totals[key], copy[key]] for key in ('days', 'sessions') if totals[key]]
-    if totals['prompts'] and (best_return or highlight):
-        stickers.insert(0, [totals['prompts'], prompts_label(totals['prompts'], lang)])
-    streak_entries = []
-    if streak['days']:
-        streak_entries.append(fact(copy['streak_days'], fmt(streak['days']), f"{streak['start']} / {streak['end']}"))
-    if longest:
-        streak_entries.append(fact(copy['longest'], f"{fmt(longest['hours'])} {copy['hours']}", longest['date']))
-    if biggest:
-        streak_entries.append(fact(copy['busiest'], fmt(biggest['prompts']), biggest['date']))
-    slides = [
-        slide(copy, 'cover', 'cover', name=name, sub=f"{copy['cover']} · {label}", art=art,
-              example=fictional, number=number, number_label=number_label, year=year,
-              number_title=copy['surprise'], stickers=stickers, cta=copy['open']),
-        slide(copy, 'surprise', 'big', number=number,
-              text=number_text if number else copy['empty'],
-              note=window),
-        slide(copy, 'months', 'metrics', values=months, note=copy['months_note'],
-              stats=core_stats, git=git['months'] if git else None,
-              git_note=f"{fmt(git['commits'])} · {copy['git_note']}" if git else ''),
-        slide(copy, 'heat', 'heat', heat=heat, days=days, note=copy['heat_note'],
-              entries=[fact(copy['peak'], f'{peak:02}:00' if peak is not None else copy['no_data']),
-                       fact(copy['peak_day'], peak_day)]),
-        slide(copy, 'streak', 'results', entries=streak_entries, note=copy['est'] if longest else ''),
-        slide(copy, 'models', 'results',
-              entries=[fact(short(row['name'], 48) if row['name'] != 'unknown' else copy['no_data'],
-                            f"{row['share']:.1%}", fmt(row['count'])) for row in models[:5]],
-              note=copy['model_note'] if models else ''),
-        slide(copy, 'tools', 'results', entries=rank_rows(data['tools'], 3) + [
-            {**row, 'title': f"MCP · {row['title']}"}
-            for row in rank_rows(data.get('mcp_servers', data.get('mcp', [])), 2)
-        ], note=copy['tool_note']),
-        slide(copy, 'projects', 'results', entries=private_projects if visible_names else public_projects,
-              note=copy['project_note'], summary=f"{fmt(data.get('project_returns', sum(returns)))} · {copy['return_count']}"),
-        slide(copy, 'files', 'groups', groups=[(copy['extension'], rank_rows(extensions, 3)),
-              (copy['language'], rank_rows(data.get('languages', []), 3))]
-              + ([(copy['file_names'], rank_rows(data.get('files', []), 2))] if visible_names and data.get('files') else []),
-              note=copy['work_note']),
-        slide(copy, 'quarters', 'quarters', rows=quarter_rows, note=copy['quarter_note']),
-        slide(copy, 'persona', 'persona', head=archetype_name, text=persona_caption, entries=bases,
-              note=profile_copy['basis'] if role else copy['basis'], art=art),
-        slide(copy, 'memory', 'memory', cards=story, text=copy['missing_memory'], note=copy['memory_prompt'], art=art[8:19]),
-        slide(copy, 'share', 'share', name=name, persona=archetype_name, art=art,
-              example=fictional, sub=f"{copy['cover']} · {label}",
-              stats=share_stats, cta=copy['share_cta']),
-        slide(copy, 'next', 'next', text=copy['next_text'], art=art[6:16], items=[
-            {'title': copy['conference'], 'date': '15.12',
-             'url': tracked('https://reflection-conference.lab.aimindset.org/', 'deck-reflection')},
-            {'title': copy['lab'], 'date': '19.12',
-             'url': tracked('https://my-2026.lab.aimindset.org/', 'deck-my-2026')},
-            {'title': copy['signature'], 'date': '', 'url': 'https://t.me/ai_mind_set'},
-        ]),
-    ]
-    cards = {card['id']: card for card in slides}
-    if visible_names:
-        cards['projects']['share'] = {**cards['projects'], 'entries': public_projects}
-        cards['files']['share'] = {**cards['files'], 'groups': cards['files']['groups'][:2]}
-    cards['files']['groups'] = [group for group in cards['files']['groups'] if group[1]]
-    for key, present in {
-        'surprise': number is not None, 'months': any(value is not None for value in months) or bool(git and git['months']),
-        'heat': any(weekdays), 'streak': bool(streak_entries), 'models': bool(models),
-        'tools': bool(cards['tools']['entries']), 'projects': bool(project_list),
-        'files': bool(cards['files']['groups']),
-        'quarters': any(value for row in quarter_rows for value, _ in row['stats']),
-        'persona': bool(archetype_name), 'memory': bool(story or active),
-    }.items():
-        if not present:
-            cards.pop(key)
-    decisions = decision_log(data) if profile == 'founder' else []
-    if counts or decisions:
-        cards['profile'] = {
-            'id': 'profile', 'type': 'results', 'title': profile_spec['title'][lang == 'en'],
-            'entries': [fact(label, fmt(value)) for value, label in metrics],
-            'note': PROFILE_NOTES[lang][profile][tone == 'roast'],
-        }
-        cards.pop('files', None)
-    if profile == 'dev':
-        dna = tool_dna(data, lang)
-        paths = file_paths(data, lang, visible_names)
-        if dna:
-            cards['tools'] = dna
-        if paths:
-            cards['file-paths'] = paths
-        if 'heat' in cards:
-            cards['heat']['hours'] = data.get('hours') or [sum(column) for column in zip(*heat)]
-    if profile == 'marketing':
-        if counts:
-            cards['profile'].update(type='funnel', title=profile_copy['funnel'],
-                                    ratio=ratio(counts, 'texts', 'campaigns', profile_copy['text_ratio'], lang))
-        if 'months' in cards and any(value is not None for value in months):
-            cards['months'].update(type='month-map', title=profile_copy['month_map'], note=profile_copy['month_map_note'])
-    if profile == 'founder' and 'profile' in cards:
-        cards['profile'].update(
-            type='register', ratio=ratio(counts, 'decisions', 'meetings', profile_copy['decision_ratio'], lang),
-            decisions=decisions, columns=[profile_copy[key] for key in ('metric', 'total', 'date', 'decision_label')],
-            share={'decisions': []})
-        if decisions:
-            cards['decision'] = {'id': 'decision', 'type': 'decision', 'title': profile_copy['decision'],
-                                 **decisions[0], 'share': {'label': '', 'date': ''}}
-    if profile_spec:
-        priority = profile_spec['order']
-        opening = ('cover', 'surprise') if profile == 'marketing' else ('cover', 'surprise', 'months')
-        closing = ('persona', 'memory', 'share', 'next')
-        middle = [key for key in cards if key not in (*opening, *priority, *closing)]
-        slides = [cards[key] for key in (*opening, *priority, *middle, *closing) if key in cards]
+        number, unit = highlight
+        number_text = PROFILE_TONE[lang][tone].format(label=unit)
     else:
-        slides = list(cards.values())
+        returns = max((row.get('returns', max(0, row['count'] - 1))
+                       for row in data.get('projects', [])), default=0)
+        number = returns or totals.get('prompts')
+        unit = copy['one_project'] if returns else prompts_label(number or 0, lang)
+        number_text = returns_caption if returns else prompt_caption
+    main_stats = ([highlight] if highlight else []) + core[:2 if not highlight else 1]
+    core_tree = [node(title, value) for value, title in core]
+    slides = {}
+
+    def add(key, kind, title, *, branches=None, theme='ink', kicker='', tree=None,
+            stickers=(), use='', **fields):
+        branches = branches if branches is not None else fact_nodes(fields.get('entries', []))
+        slides[key] = {'id': key, 'type': kind, 'title': title, 'head': title, 'theme': theme,
+                       'kicker': kicker, 'flow': key != 'cover', 'stickers': [
+                           {'text': f'{fmt(value)} {tag}', 'style': ['red', 'tag'][i],
+                            'x': [202, 27][i], 'y': [1, 402][i], 'rot': [-7, 5][i]}
+                           for i, (value, tag) in enumerate(stickers[:2])], **fields}
+        if branches:
+            slides[key]['tree'] = {'root': tree or title, 'nodes': branches}
+        if use:
+            slides[key]['use'] = {'take': use}
+
+    streak = data.get('streak', {})
+    role = role_archetype(profile, counts, totals, heat, metrics, lang)
+    kind, persona, bases = role or archetype(
+        totals, streak.get('days', 0), heat, data.get('extensions', []), data.get('models', []),
+        copy, lang, profile_spec.get('archetypes'))
+    evidence = list(bases[:3])
+    for value, title in core:
+        if len(evidence) == 3:
+            break
+        if title not in {row['title'] for row in evidence}:
+            evidence.append(fact(title, fmt(value)))
+    art = glyphs(kind, name, totals, year)
+    has_persona = bool((core or role) and len(evidence) == 3)
+    payload_art = {'name': name, 'persona': persona if has_persona else '', 'art': art, 'artKey': kind}
+
+    add('cover', 'cover', copy['cover'], branches=[node(window, children=core_tree)] if core_tree else [],
+        stickers=core[:2], number=number or None, number_label=unit, year=label, example=fictional, **payload_art)
+    if number:
+        add('surprise', 'big', copy['surprise'], theme='paper', enter='tear',
+            kicker=t('у года есть своё число', 'the year has a number'),
+            num=number, unit=unit, text=number_text, note=window,
+            branches=[node(unit, number, [node(window)]), *[row for row in core_tree if row['t'] != unit]],
+            stickers=core[1:2])
+
+    def quote_card(key, title, item, kicker):
+        if not isinstance(item, dict) or item.get('consent') is not True:
+            return
+        text = item.get('text')
+        when = item.get('date')
+        if not isinstance(text, str) or not text.strip():
+            return
+        if when and (not isinstance(when, str) or not valid_daily({when: 1}, period)):
+            return
+        add(key, 'prompt' if key == 'first-prompt' else 'quote', title, theme='ink' if key == 'first-prompt' else 'paper',
+            kicker=kicker, branches=[node(t('дата', 'date'), when)] if when else [node(t('выбрано тобой', 'chosen by you'))],
+            quote=short(text, 420), date=when or '', localOnly=True)
+
+    quote_card('first-prompt', t('первый запрос года', 'first prompt of the year'), data.get('first_prompt'),
+               t('с этого началась история в логах', 'this is where the recorded year began'))
+
+    calendar, months = valid_daily(data.get('daily', {}), period), data.get('months', {})
+    month_projects = data.get('month_projects', {})
+    month_rows, month_branches = [], []
+    for month, values in sorted(months.items()):
+        if not period['since'][:7] <= month <= period['until'][:7]:
+            continue
+        value = values.get('prompts')
+        if type(value) is not int or value < 0:
+            continue
+        children = []
+        projects = valid_rank(month_projects.get(month, []))
+        if visible_names:
+            children.extend(node(short(row['name'], 48), row['count']) for row in projects if row.get('name'))
+        elif projects:
+            children.append(node(t('рабочих папок', 'work folders'), len(projects)))
+        if type(values.get('days')) is int:
+            children.append(node(copy['days'], values['days']))
+        month_rows.append({'date': month, 'value': value})
+        month_branches.append(node(month, value, children))
+    if visible_names and not month_projects:
+        legacy = [node(short(row['name'], 48), row['count'])
+                  for row in valid_rank(data.get('projects', [])) if row.get('name')]
+        if legacy:
+            month_branches.append(node(t('папки за весь период', 'folders in the whole period'), children=legacy))
+    if month_rows and any(row['value'] for row in month_rows):
+        add('months', 'timeline', copy['months'], kicker=t('запросы оставили след по месяцам', 'prompts left a trail month by month'),
+            rows=month_rows, branches=month_branches,
+            note=t('из доступной истории запросов.', 'from the available prompt history.'))
+
+    def matrix(key, title, values, kicker):
+        if not values:
+            return
+        weekly = calendar_rows(values)
+        monthly = {}
+        for day, value in sorted(values.items()):
+            month = day.isoformat()[:7]
+            previous = monthly.get(month, 0)
+            monthly[month] = previous + (value if key == 'content' else 1)
+        add(key, 'matrix', title, theme='paper', kicker=kicker,
+            weeks=weekly, days=copy['day_names'].split(),
+            branches=[node(month, value) for month, value in monthly.items()],
+            note=(t('дата первой правки текста в доступных логах.', 'date of the first recorded edit to each draft.')
+                  if key == 'content' else t('яркость показывает число запросов. Прочие активные дни отмечены точкой.',
+                                             'brightness indicates prompt volume. Other active days are marked with a dot.')))
+
+    matrix('heat', t('дни с AI', 'days with AI'), calendar,
+           t('год виден по отдельным дням', 'see the year one day at a time'))
+    hours = data.get('hours') or [sum(column) for column in zip(*heat)]
+    if not calendar and any(map(sum, heat)):
+        add('heat', 'heat', t('запросы в течение недели', 'prompts across the week'),
+            theme='paper', kicker=t('неделя складывается из запросов', 'a week built in prompts'),
+            heat=heat, days=copy['day_names'].split(), note=copy['heat_note'],
+            branches=[node(day, sum(row)) for day, row in zip(copy['day_names'].split(), heat) if sum(row)])
+    if any(hours):
+        peak = max(range(len(hours)), key=hours.__getitem__)
+        peak_label = f'{peak:02}:00'
+        estimate = totals.get('active_hours_estimate')
+        add('clock', 'clock', t('часы, в которые ты работал с AI', 'when you worked with AI'),
+            hours=hours, peak=peak_label, estimate=estimate if estimate else None,
+            kicker=t('у запросов есть свой час', 'prompts have a favourite hour'),
+            note=(copy['est'] if estimate else t('запросы по местному времени.', 'prompts in local time.')),
+            branches=[node(f'{hour:02}:00', value) for hour, value in enumerate(hours) if value],
+            stickers=[(hours[peak], prompts_label(hours[peak], lang))])
+
+    stats = ([fact(title, fmt(value)) for value, title in metrics] if profile == 'dev' else [])
+    stats += [fact(title, fmt(value)) for value, title in core]
+    if stats:
+        key = 'profile' if profile == 'dev' else 'receipt'
+        add(key, 'receipt', t('чек за год', 'yearly receipt'), theme='paper', enter='tear',
+            kicker=t('то, что осталось в записях', 'what the records kept'), entries=stats,
+            note=PROFILE_NOTES[lang][profile][tone == 'roast'] if profile == 'dev' else
+                 t('по доступным записям за выбранный период.', 'from the available records for this period.'))
+
+    dna = tool_dna(data, lang)
+    if dna:
+        branches = []
+        for row in dna['entries']:
+            commands = valid_rank(data.get('tool_commands', {}).get(row['title'], []))
+            branches.append(node(row['title'], row['count'], [node(c['name'], c['count']) for c in commands]))
+        add('tools', 'dna', dna['title'], kicker=t('из каких действий складывалась работа', 'the actions that added up'),
+            entries=dna['entries'], note=dna['note'], branches=branches)
+
+    paths = file_paths(data, lang, visible_names)
+    if paths:
+        entries, redacted, note = paths
+        add('file-paths', 'paths', roles['file_paths'], theme='paper', entries=entries, note=note,
+            kicker=t('к этим файлам ты возвращался', 'the files you returned to'),
+            share={'entries': redacted})
+
+    extensions = valid_rank(data.get('extensions', []))
+    if extensions:
+        abbreviations = {
+            'documents': {'.md', '.mdx', '.txt', '.docx', '.pdf', '.rtf'},
+            'tables': {'.csv', '.tsv', '.xls', '.xlsx', '.ods'},
+            'images': {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'},
+        }
+        groups = {}
+        for row in extensions:
+            category = next((key for key, suffixes in abbreviations.items() if row['name'] in suffixes), 'other')
+            groups.setdefault(category, []).append(row)
+        names = dict(zip(abbreviations, [t('документы', 'documents'), t('таблицы', 'tables'), t('изображения', 'images')]))
+        names['other'] = t('прочие форматы', 'other formats')
+        add('files', 'bars', t('форматы работы', 'working formats'), theme='paper',
+            kicker=t('у работы были разные расширения', 'the work took different forms'), note=copy['work_note'],
+            entries=[fact(short(row['name'], 20), fmt(row['count'])) | {'count': row['count']} for row in extensions[:6]],
+            branches=[node(names[group], sum(row['count'] for row in rows),
+                           [node(row['name'], row['count']) for row in rows]) for group, rows in groups.items()])
+
+    models = valid_rank([row for row in data.get('models', []) if row.get('name') != 'unknown'])
+    if models:
+        add('models', 'results', copy['models'], theme='paper',
+            kicker=t('кто отвечал на запросы', 'who answered your prompts'), note=copy['model_note'],
+            entries=[fact(short(row['name'], 40), f"{row['share']:.1%}", fmt(row['count'])) for row in models[:5]])
+
+    quarter_rows = [data.get('quarters', {}).get(key) for key in ('first', 'last')]
+    if all(row and (row.get('prompts') or row.get('days')) for row in quarter_rows):
+        rows = [fact(copy[key], fmt(row['prompts']), f"{row['since']} / {row['until']}")
+                for key, row in zip(('first', 'last'), quarter_rows)]
+        add('quarters', 'versus', copy['quarters'], kicker=t('начало и конец периода', 'the start and the end'),
+            entries=rows, note=copy['quarter_note'])
+
+    if profile == 'marketing':
+        details = data.get('profile_details', {}).get('marketing', {})
+        if any(counts.values()):
+            entries = [fact(title, fmt(value)) for value, title in metrics]
+            relation = ratio(counts, 'texts', 'campaigns', roles['text_ratio'], lang)
+            chain = []
+            for entry in reversed(entries):
+                chain = [node(entry['title'], entry['value'], chain)]
+            if relation:
+                chain += fact_nodes([relation])
+            add('profile', 'funnel', roles['funnel'], theme='paper',
+                kicker=t('у текста есть путь', 'every draft takes a route'), branches=chain,
+                entries=entries, ratio=relation, note=PROFILE_NOTES[lang][profile][tone == 'roast'],
+                use=(t('сохрани связку между текстом и кампанией в имени папки.',
+                       'keep the link between a draft and its campaign in the folder name.') if relation else ''))
+        matrix('content', t('карта контента', 'content map'), valid_daily(details.get('content_days', {}), period),
+               t('когда появлялись тексты', 'when drafts appeared'))
+        voice = details.get('voice', [])
+        if voice:
+            reads = t('обращения из логов', 'recorded accesses')
+            def voice_entries(named):
+                return [fact(short(row.get('name') or 'voice.md', 40) if named else 'voice.md',
+                             fmt(row['reads']), reads) for row in voice[:5] if type(row.get('reads')) is int]
+            entries = voice_entries(visible_names)
+            if entries:
+                add('voice', 'voice', t('файл голоса', 'voice file'), entries=entries,
+                    kicker=t('правила, к которым возвращался агент', 'the rules the agent came back to'),
+                    share={'entries': voice_entries(False)},
+                    use=t('положи рядом с редактурой примеры фраз, которые выдержали публикацию.',
+                          'keep examples that survived editing next to your voice rules.'))
+        quote_card('hook', t('крючок года', 'hook of the year'), details.get('hook'),
+                   t('заголовок, который ты выбрал', 'the headline you chose'))
+        channels = details.get('channels', [])
+        if channels:
+            def channel_nodes(named):
+                def display(row, generic):
+                    return short(row['name'], 35) if named and row.get('name') else f"{generic} {row.get('alias', '')}".strip()
+                return [node(display(row, t('канал', 'channel')), row.get('publications'), [
+                    *([node(t('текстов в папке', 'drafts in folder'), row['posts'])] if 'posts' in row else []),
+                    *[node(display(item, t('кампания', 'campaign')), item['count']) for item in row.get('campaigns', [])],
+                ]) for row in channels]
+            channel_list = channel_nodes(visible_names)
+            add('channels', 'channel-tree', t('куда вышли тексты', 'where drafts went'), branches=channel_list,
+                entries=channel_list[:6], share={'entries': channel_nodes(False)[:6]},
+                kicker=t('каналы и кампании по рабочим папкам', 'channels and campaigns by working folder'),
+                note=t('число рядом с каналом – отмеченные публикации. В ветке видны тексты и кампании.',
+                       'a number beside a channel counts marked publications. The branch lists drafts and campaigns.'))
+
+    if profile == 'founder':
+        decisions = decision_log(data)
+        relation = ratio(counts, 'decisions', 'meetings', roles['decision_ratio'], lang)
+        if any(counts.values()) or decisions:
+            entries = [fact(title, fmt(value)) for value, title in metrics]
+            entries += [relation] if relation else []
+            branches = fact_nodes(entries) + [node(row['label'], row['date']) for row in decisions]
+            add('profile', 'register', profile_spec['title'][lang == 'en'], theme='paper',
+                kicker=t('после встреч остались решения', 'meetings left a record of decisions'),
+                entries=entries, decisions=decisions, ratio=relation, branches=branches,
+                note=PROFILE_NOTES[lang][profile][tone == 'roast'], share={'decisions': []},
+                use=t('сохрани дату и формулировку решения сразу после встречи.',
+                      'record the date and wording of a decision right after the meeting.') if decisions else '')
+        if decisions:
+            chosen = decisions[0]
+            add('decision', 'decision', roles['decision'], label=chosen['label'], date=chosen['date'], localOnly=True,
+                kicker=t('формулировка из журнала', 'a line from the register'),
+                branches=[node(roles['date'], chosen['date']), node(chosen['label'])])
+
+    if has_persona:
+        add('persona', 'persona', copy['persona'], theme='paper', kicker=persona_caption,
+            head=persona, entries=evidence[:3], art=art, artKey=kind)
+    memories = [row for row in story if row['kind'] != 'next']
+    if memories:
+        add('memory', 'memory', copy['memory'], kicker=t('эпизоды, которые ты сохранил', 'moments you chose to keep'),
+            cards=memories[:3], localOnly=True,
+            branches=[node(row['title'], children=[node(row['text'])]) for row in memories])
+
+    next_step = next((row['text'] for row in story if row['kind'] == 'next'), '')
+    summary = [node(title, value) for value, title in main_stats]
+    add('share', 'share', copy['share'], theme='ink', kicker=t('сведём год в одну карточку', 'the year on one card'),
+        branches=summary, stats=main_stats, example=fictional, nextTitle=copy['next'],
+        nextText=next_step or copy['next_text'], share={'nextText': copy['next_text']}, year=label, **payload_art)
+
+    opening = ('cover', 'surprise', 'first-prompt')
+    common = ('months', 'heat', 'clock', 'receipt', 'models', 'files', 'quarters')
+    paths = {
+        'dev': ('months', 'profile', 'tools', 'file-paths', 'heat', 'clock', 'files', 'models', 'quarters'),
+        'marketing': ('profile', 'content', 'voice', 'hook', 'channels', 'heat', 'clock', 'months', 'receipt'),
+        'founder': ('months', 'profile', 'decision', 'heat', 'clock', 'receipt', 'quarters', 'models'),
+    }
+    priority = (*paths.get(profile, (*common, 'tools', 'file-paths')), *common, 'tools', 'file-paths')
+    selected = [slides[key] for key in dict.fromkeys(priority) if key in slides]
+    # Optional cards may leave two equal layouts adjacent. Keep the primary one
+    # and keep the story beats in the requested order.
+    result = [slides[key] for key in opening if key in slides]
+    closing = [slides[key] for key in ('persona', 'memory', 'share') if key in slides]
+    for card in selected:
+        if len(result) + len(closing) >= 15:
+            break
+        if result[-1]['type'] != card['type']:
+            result.append(card)
+    result.extend(closing)
+    title = f"{name} · {copy['cover']} {label}"
+    identity = [name, period, profile, main_stats, [(s['id'], s.get('tree')) for s in result]]
+    deck_id = hashlib.sha256(json.dumps(identity, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:20]
     details = [
         copy['source'].format(kind={'claude-code': 'Claude Code', 'codex': 'Codex'}.get(kind, kind), **numbers)
-        for kind, numbers in cov.get('by_source', {}).items()
+        for kind, numbers in coverage.get('by_source', {}).items()
     ]
-    missing = dict(cov.get('missing', {}))
-    if git and git.get('unreadable'):
-        missing['git_unreadable_roots'] = git['unreadable']
-    for key, value in missing.items():
-        if key in GAPS:
-            description = GAPS[key][lang == 'en']
-            details.append(description if description.endswith('.') else f'{description} · {value}')
+    missing = dict(coverage.get('missing', {}))
+    if (data.get('git') or {}).get('unreadable'):
+        missing['git_unreadable_roots'] = data['git']['unreadable']
+    details.extend(GAPS[key][lang == 'en'] + ('' if GAPS[key][lang == 'en'].endswith('.') else f' · {value}')
+                   for key, value in missing.items() if key in GAPS)
     return {
-        'title': f"{name} · {copy['cover']} {label}", 'version': __version__, 'lang': lang,
-        'theme': 'paper' if style == 'paper' else 'dark', 'style': style, 'accent': accent, 'profile': profile,
-        'label': label, 'credit': credit or '', 'slides': slides, 'example': bool(fictional),
-        'finalCredit': copy['final_credit'] if credit else '',
+        'id': deck_id, 'title': title, 'version': __version__, 'lang': lang, 'style': style, 'accent': accent,
+        'profile': profile, 'label': label, 'credit': credit,
         'logo': 'data:image/png;base64,' + base64.b64encode((ASSETS / 'logo.png').read_bytes()).decode('ascii') if credit else '',
-        'empty': copy['empty'], 'noData': copy['no_data'], 'names': visible_names,
-        'coverage': {'summary': copy['coverage'].format(first=cov['first_day'] or copy['no_data'],
-                      last=cov['last_day'] or copy['no_data'], **cov), 'details': details},
+        'slides': result, 'example': bool(fictional), 'empty': copy['empty'],
+        'coverage': {'summary': copy['coverage'].format(first=coverage['first_day'] or copy['no_data'],
+                     last=coverage['last_day'] or copy['no_data'], **coverage), 'details': details},
     }
 
 
 def make_html(data):
     page = (ASSETS / 'index.html').read_text(encoding='utf-8')
     css = (ASSETS / 'wrapped.css').read_text(encoding='utf-8')
-    style_sheet = STYLE_SHEETS.get(data['style'])
-    if style_sheet:
-        css += '\n' + (ASSETS / style_sheet).read_text(encoding='utf-8')
+    def asset_url(match):
+        path = match[1]
+        mime = 'font/woff2' if path.startswith('fonts/') else 'image/png'
+        encoded = base64.b64encode((ASSETS / path).read_bytes()).decode('ascii')
+        return f"url('data:{mime};base64,{encoded}')"
 
-    def font_url(match):
-        encoded = base64.b64encode((ASSETS / match[1]).read_bytes()).decode('ascii')
-        return f"url('data:font/woff2;base64,{encoded}')"
-
-    css = LOCAL_URL.sub(font_url, css)
+    css = LOCAL_URL.sub(asset_url, css)
     css = css.replace('--red:#D92027', f"--red:{data['accent']}")
     js_data = json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     js_data = js_data.replace('<', r'\u003c').replace('>', r'\u003e').replace('&', r'\u0026')
@@ -762,14 +898,14 @@ def main(argv=None):
     parser.add_argument('--demo', action='store_true')
     parser.add_argument('--accent', help='hex color, e.g. #7BE8BC')
     parser.add_argument('--theme', choices=THEME_STYLES, help='legacy alias for --style aim or paper')
-    parser.add_argument('--style', choices=('aim', 'terminal', 'blue', 'paper', *STYLE_SHEETS))
+    parser.add_argument('--style', choices=STYLES)
     parser.add_argument('--profile', choices=PROFILES)
     parser.add_argument('--tone', choices=('warm', 'dry', 'roast'), default='warm')
     parser.add_argument('--lang', choices=('ru', 'en'), default='ru')
     parser.add_argument('--no-brand', action='store_true')
     parser.add_argument('--names', action='store_true', help='show project names in a legacy wrapped.json')
     parser.add_argument('--links', default=None, help=argparse.SUPPRESS)
-    parser.add_argument('--share-url', default='https://t.me/ai_mind_set')
+    parser.add_argument('--share-url')
     parser.add_argument('--cards', type=Path, help='folder for HTML and share.txt; PNGs are made in the browser')
     parser.add_argument('-o', type=Path, default=Path('out/wrapped.html'))
     args = parser.parse_args(argv)
@@ -777,7 +913,7 @@ def main(argv=None):
         parser.error('pass either --demo or wrapped.json [story.json]')
     if args.accent is not None and not re.fullmatch(r'#[\da-fA-F]{6}', args.accent, flags=re.ASCII):
         parser.error('--accent must be a color such as #7BE8BC')
-    demo_dir = ROOT / 'examples/mira'
+    demo_dir = ROOT / 'examples' / {'marketing': 'lev', 'founder': 'taya'}.get(args.profile, 'mira')
     source = demo_dir / 'wrapped.json' if args.demo else args.wrapped
     story_path = demo_dir / 'story.json' if args.demo else args.story
     try:
@@ -785,24 +921,21 @@ def main(argv=None):
         story = load_story(story_path)
         name = data.get('name') or ''
         by_name = hashlib.sha256(name.encode()).digest()[0] % len(PALETTE)
-        style = args.style or THEME_STYLES.get(args.theme) or PROFILES.get(args.profile, {}).get('style', 'aim')
+        style = args.style or THEME_STYLES.get(args.theme) or 'classic'
         accent = args.accent or STYLE_ACCENTS.get(style, PALETTE[by_name])
         credit = '' if args.no_brand else (args.links if args.links is not None else COPY[args.lang]['credit'])
         payload = deck(data, story, args.lang, accent, style, args.tone, credit, args.names, args.profile)
-        if not re.fullmatch(r'https?://[^\s]+', args.share_url):
+        if args.share_url and not re.fullmatch(r'https?://[^\s]+', args.share_url):
             raise ValueError('--share-url must be an http or https address')
-        payload['shareUrl'] = args.share_url
         copy = COPY[args.lang]
         shared = next(s for s in payload['slides'] if s['id'] == 'share')
-        caption = (copy['caption'].format(archetype=shared['persona']) if shared['persona'] else
-                   f"{copy['cover']} · {copy['signature']}")
-        payload['caption'] = ' · '.join(filter(None, (shared['example'], caption,
-            'https://wrapped.lab.aimindset.org/make/?utm_source=telegram&utm_medium=comment&utm_campaign=wrapped-2026&utm_content=share')))
+        caption = copy['caption'].format(archetype=shared['persona']) if shared['persona'] else copy['cover']
+        payload['caption'] = ' · '.join(filter(None, (shared['example'], caption)))
         if args.cards:
             args.o = args.cards / args.o.name
         write_private(args.o, make_html(payload))
         if args.cards:
-            write_private(args.o.parent / 'share.txt', payload['caption'] + '\n' + args.share_url + '\n')
+            write_private(args.o.parent / 'share.txt', '\n'.join(filter(None, (payload['caption'], args.share_url))) + '\n')
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         parser.exit(2, f'build: {error}\n')
     print(f'{args.o} · {len(payload["slides"])} cards · {payload["coverage"]["summary"]}')

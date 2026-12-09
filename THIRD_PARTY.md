@@ -26,7 +26,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## ai-wrapped
+The first-prompt reveal, receipt tiles and letter tiles are design references for v0.6.0. Their implementations use the AI Mindset deck runtime.
+
+## ai-wrapped · Alexey Muzyka
+
+The activity matrix and the 24-hour dial are design references. [Alexey Muzyka, ai-wrapped](https://github.com/alexey-muzyka-1/ai-wrapped).
+
+## ai-wrapped · Daniel Trabun
 
 Memory Mode and card selection in 9:16 and 1:1 are design references. Code and assets were independently implemented in this repository. [Daniel Trabun, ai-wrapped](https://github.com/danieltrbn/trabun-skills/tree/main/skills/ai-wrapped).
 

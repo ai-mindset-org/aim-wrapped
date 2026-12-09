@@ -10,15 +10,8 @@
   <main class="app">
     <nav class="rail" id="rail"></nav>
     <div class="stage">
-      <div class="board-grid" id="board" hidden></div>
       <div class="viewport" id="vp" tabindex="-1">
         <div class="deck" id="deck" aria-live="polite"></div>
-        <div id="boot-screen" class="boot-screen" hidden>
-          <div class="boot-inner">
-            <button type="button" class="card-button" id="boot-start"></button>
-            <button type="button" id="boot-silent"></button>
-          </div>
-        </div>
       </div>
     </div>
     <footer class="toolbar">
@@ -27,62 +20,61 @@
         <span id="position" aria-live="off"></span>
         <button id="next" type="button"></button>
       </nav>
-      <div class="side" id="side">
+      <div class="side">
+        <aside class="branch-side" id="branch-side" hidden>
+          <h2><button id="branch-side-title" type="button" aria-haspopup="dialog" aria-controls="branch-sheet"></button></h2>
+          <div id="branch-desktop"></div>
+        </aside>
         <div class="actions">
-          <button id="view-toggle" class="action" type="button" aria-controls="board vp" hidden></button>
-          <button id="save" class="action" type="button"></button>
-          <button id="list-open" class="action" type="button"></button>
+          <button id="menu-open" class="action" type="button" aria-haspopup="dialog" aria-controls="menu-sheet"></button>
+          <button id="branch-toggle" class="branch-toggle" type="button" aria-haspopup="dialog" aria-controls="branch-sheet" hidden>
+            <span id="branch-summary"></span><b id="branch-count"></b>
+          </button>
+          <button id="save" class="action" type="button" aria-haspopup="dialog" aria-controls="list-dialog"></button>
           <button id="sound" class="action" type="button" aria-pressed="false"></button>
-          <span class="share-status" id="share-status" role="status"></span>
         </div>
-        <details id="coverage">
-          <summary></summary>
-          <p></p>
-          <ul></ul>
-        </details>
       </div>
     </footer>
-    <dialog id="list-dialog" aria-labelledby="list-title">
-      <div class="list-inner">
-        <header>
-          <h2 id="list-title"></h2>
-          <button id="list-close" type="button">×</button>
-        </header>
-        <p id="list-hint"></p>
-        <div class="set-actions">
-          <strong id="set-title"></strong>
-          <div id="set-slots"></div>
-          <p id="set-privacy"></p>
-          <div>
-            <button type="button" id="set-download"></button>
-            <button type="button" id="set-copy"></button>
-            <button type="button" id="set-share"></button>
-          </div>
-          <p id="caption-text"></p>
-          <button type="button" id="caption-copy"></button>
-          <a id="comments-link" target="_blank" rel="noopener noreferrer"></a>
-          <p id="comments-url"></p>
-        </div>
-        <button type="button" id="board-download"></button>
-        <fieldset class="formats">
+    <dialog class="branch-sheet" id="menu-sheet" aria-labelledby="menu-title">
+      <div class="branch-sheet-head">
+        <h2 id="menu-title"></h2><form method="dialog"><button class="sheet-close" type="submit">×</button></form>
+      </div>
+      <nav id="menu-list"></nav>
+      <details class="coverage" id="coverage"><summary></summary><p></p><ul></ul></details>
+    </dialog>
+    <dialog class="branch-sheet" id="branch-sheet" aria-labelledby="branch-sheet-title">
+      <div class="branch-sheet-head">
+        <h2 id="branch-sheet-title"></h2><form method="dialog"><button class="sheet-close" type="submit">×</button></form>
+      </div>
+      <div id="branch-mobile"></div>
+    </dialog>
+    <dialog class="branch-sheet export-sheet" id="list-dialog" aria-labelledby="list-title">
+      <div class="branch-sheet-head">
+        <h2 id="list-title"></h2><form method="dialog"><button class="sheet-close" type="submit">×</button></form>
+      </div>
+      <p id="list-hint"></p>
+      <div class="export-actions">
+        <button type="button" id="save-story">PNG · 9:16</button>
+        <button type="button" id="save-square">PNG · 1:1</button>
+        <button type="button" id="copy-current"></button>
+      </div>
+      <details>
+        <summary id="multiple-label"></summary>
+        <fieldset>
           <legend id="format-label"></legend>
           <label><input type="radio" name="format" value="story" checked> 9:16</label>
           <label><input type="radio" name="format" value="square"> 1:1</label>
           <label><input type="radio" name="format" value="both"> <span id="format-both"></span></label>
         </fieldset>
         <div id="list-items"></div>
-        <label class="privacy" id="privacy" hidden><input type="checkbox" id="private-names"> <span id="privacy-label"></span></label>
         <div class="list-buttons">
-          <button type="button" id="select-all"></button>
           <button type="button" id="download-zip"></button>
+          <button type="button" id="board-download"></button>
+          <button type="button" id="collage-download"></button>
         </div>
-        <p id="export-status" role="status"></p>
-      </div>
+      </details>
+      <p id="export-status" role="status"></p>
     </dialog>
-    <div class="swipe-feedback" aria-hidden="true">
-      <input id="swipe-feedback" type="checkbox" switch tabindex="-1">
-      <label id="swipe-feedback-label" for="swipe-feedback"></label>
-    </div>
   </main>
   <!-- WRAPPED_DATA -->
   <script src="sound.js"></script>

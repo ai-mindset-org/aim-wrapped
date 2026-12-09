@@ -12,6 +12,7 @@ from math import isfinite
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -52,6 +53,15 @@ LANGUAGE = {
 }
 ISO_FRACTION = re.compile(r'(?<=:\d{2})\.(\d+)')
 GAP = 600
+SHELL_TOOLS = {'bash', 'exec_command', 'exec', 'shell'}
+READ_TOOLS = {'read', 'read_file'}
+COMMANDS = {'git', 'rg', 'grep', 'find', 'ls', 'cat', 'head', 'tail', 'sed', 'awk', 'less', 'more',
+            'bat', 'python', 'python3', 'node', 'npm', 'pnpm', 'uv', 'pytest', 'make', 'cargo', 'go',
+            'curl', 'jq', 'wc', 'diff', 'gh', 'docker', 'test'}
+VOICE = re.compile(r'^\{?voice\}?(?:[ ._-].*)?\.md$|^voice\.md$', re.I)
+CONTEXT = re.compile(r'(?:^|[\s._-])\{context\}(?:$|[\s._-])', re.I)
+POST = re.compile(r'(?:^|[\s._-])\{post\}(?:$|[\s._-])', re.I)
+CAMPAIGN = re.compile(r'^(?:\{campaign\}|campaign)(?:$|[\s._-])', re.I)
 
 
 def stamp(value):
@@ -189,8 +199,10 @@ def usage_values(usage):
 
 
 class Metrics:
-    def __init__(self, phrases=False):
+    def __init__(self, phrases=False, first_prompt=False):
         self.include_phrases = phrases
+        self.include_first_prompt = first_prompt
+        self.first_prompt = []
         self.phrases = Counter()
         self.counts = Counter()
         self.days = Counter()
@@ -206,17 +218,26 @@ class Metrics:
         self.files_created = set()
         self.files_modified = set()
         self.file_changes = Counter()
+        self.artifacts = {}
+        self.voice_reads = Counter()
+        self.commands = Counter()
+        self.month_projects = Counter()
         self.projects = Counter()
         self.intervals = []
 
-    def prompt(self, at, words, text=''):
+    def prompt(self, at, words, text='', cwd=''):
         local = datetime.fromtimestamp(at)
+        if self.include_first_prompt:
+            candidate = (at, ' '.join(text.split())[:600])
+            self.first_prompt[:] = [min(self.first_prompt + [candidate])]
         if self.include_phrases:
             self.phrases.update(extract_phrases(text))
         self.counts.update(prompts=1, words=words)
         self.days[local.date()] += 1
         self.day_words[local.date()] += words
         self.buckets[(local.weekday(), local.hour)] += 1
+        if cwd:
+            self.month_projects[(local.strftime('%Y-%m'), project_key(cwd))] += 1
 
     def activity(self, times):
         previous = None
@@ -229,15 +250,17 @@ class Metrics:
                     self.intervals.append((previous, now))
             previous = now
 
-    def file(self, path, cwd, created, added, removed):
+    def file(self, path, cwd, created, added, removed, at=None):
         if not isinstance(path, str) or not path:
             return
         path = os.path.normpath(os.path.join(cwd or '', path.replace('\\', '/')))
         (self.files_created if created else self.files_modified).add(path)
         self.file_changes[path] += 1
         self.counts.update(lines_added=added, lines_removed=removed)
+        if at is not None and Path(path).suffix.lower() in {'.md', '.mdx', '.txt', '.docx'}:
+            self.artifacts[path] = min(self.artifacts.get(path, at), at)
 
-    def tool(self, name, args, namespace=''):
+    def tool(self, name, args, namespace='', cwd=''):
         name = label(name)
         if not name or '/' in name or '\\' in name:
             return
@@ -263,16 +286,42 @@ class Metrics:
                 pattern = SKILL_PATH if name.lower() in {'read', 'read_file'} else SKILL_READ
                 for skill in set(pattern.findall(target)):
                     self.skills[skill] += 1
+        if name.lower() in READ_TOOLS:
+            self.voice_access(args.get('file_path') or args.get('path'), cwd)
+        if name.lower() in SHELL_TOOLS:
+            command = args.get('command') or args.get('cmd') or ''
+            if not isinstance(command, str):
+                return
+            match = re.match(r'^\s*([a-z][a-z0-9_-]*)\b', command)
+            executable = match[1] if match else ''
+            if executable in COMMANDS:
+                self.commands[(name, executable)] += 1
+            if 'voice' in command.lower() and executable in {'cat', 'head', 'tail', 'less', 'more', 'bat'}:
+                try:
+                    parts = shlex.split(command.splitlines()[0])
+                except ValueError:
+                    return
+                if not any(char in command for char in ';&|><`$\n'):
+                    for target in set(parts[1:]):
+                        self.voice_access(target, args.get('workdir') or cwd)
+
+    def voice_access(self, target, cwd):
+        if isinstance(target, str) and VOICE.fullmatch(Path(target).name):
+            self.voice_reads[os.path.normpath(os.path.join(cwd or '', target))] += 1
 
     def merge(self, other):
         for field in ('counts', 'days', 'day_words', 'buckets', 'active_days', 'models', 'tools',
                       'mcp', 'skills', 'agents', 'tokens', 'files_created', 'files_modified', 'file_changes',
-                      'projects', 'intervals', 'phrases'):
+                      'projects', 'intervals', 'phrases', 'voice_reads', 'commands', 'month_projects'):
             target = getattr(self, field)
             if isinstance(target, list):
                 target.extend(other.intervals)
             else:
                 target.update(getattr(other, field))
+        if other.first_prompt:
+            self.first_prompt[:] = [min(self.first_prompt + other.first_prompt)]
+        for path, at in other.artifacts.items():
+            self.artifacts[path] = min(self.artifacts.get(path, at), at)
 
 
 def claude_write(name, args, record):
@@ -333,7 +382,7 @@ def claude_session(rows, start, stop, fallback, child, metrics):
                 if call:
                     seen_tools.add(call)
                 name, args = block.get('name', ''), mapping(block.get('input'))
-                metrics.tool(name, args)
+                metrics.tool(name, args, cwd=cwd)
                 if call and name in {'Write', 'Edit', 'MultiEdit', 'NotebookEdit'}:
                     pending[call] = (name, args, cwd)
                 times.append(at)
@@ -345,7 +394,7 @@ def claude_session(rows, start, stop, fallback, child, metrics):
                 name, args, tool_cwd = pending.pop(call)
                 if not result.get('is_error'):
                     path, created, added, removed = claude_write(name, args, row)
-                    metrics.file(path, tool_cwd, created, added, removed)
+                    metrics.file(path, tool_cwd, created, added, removed, at)
                     times.append(at)
             if side or any(row.get(flag) for flag in (
                 'isMeta', 'isCompactSummary', 'isVisibleInTranscriptOnly', 'sourceToolUseID',
@@ -358,18 +407,19 @@ def claude_session(rows, start, stop, fallback, child, metrics):
             prompt = human_text(raw)
             image_only = not raw and any(block.get('type') == 'image' for block in blocks(content))
             if prompt or image_only:
-                prompts.append((row.get('uuid'), at, len(WORDS.findall(prompt)), prompt if metrics.include_phrases else ''))
+                prompts.append((row.get('uuid'), at, len(WORDS.findall(prompt)),
+                                prompt if metrics.include_phrases or metrics.include_first_prompt else '', cwd))
                 times.append(at)
         elif kind == 'system' and row.get('subtype') == 'compact_boundary':
             compacts.append(at)
         elif kind == 'queue-operation' and row.get('operation') in {'interrupt', 'abort'}:
             interrupted.append(at)
     seen_prompts = set()
-    for uuid, at, words, text in prompts:
+    for uuid, at, words, text, workdir in prompts:
         if uuid and uuid in seen_prompts:
             continue
         seen_prompts.add(uuid)
-        metrics.prompt(at, words, text)
+        metrics.prompt(at, words, text, workdir)
         day = datetime.fromtimestamp(at).date()
         ranges[(sid, day)] = ranges.get((sid, day), 0) + 1
     metrics.models.update(replies.values())
@@ -401,13 +451,13 @@ def codex_messages(metrics, messages, times):
                             ('assistant', ('response', 'item', 'event'))):
             rows = next((turn[(role, source)] for source in order if turn[(role, source)]), [])
             seen = set()
-            for at, identity, words, model, text in rows:
+            for at, identity, words, model, text, cwd in rows:
                 if identity in seen:
                     continue
                 seen.add(identity)
                 times.append(at)
                 if role == 'user':
-                    metrics.prompt(at, words, text)
+                    metrics.prompt(at, words, text, cwd)
                 else:
                     metrics.models[model] += 1
                     metrics.counts['replies'] += 1
@@ -495,7 +545,7 @@ def codex_session(rows, start, stop, fallback, metrics, pending_patches):
                 if text or (role == 'user' and images):
                     messages[this_turn][(role, source)].append(
                         (at, identity or at, len(WORDS.findall(text)) if role == 'user' else 0, actor_model,
-                         text if role == 'user' and metrics.include_phrases else '')
+                         text if role == 'user' and (metrics.include_phrases or metrics.include_first_prompt) else '', cwd)
                     )
         if kind == 'compacted' or event == 'context_compacted':
             compacts.append(at)
@@ -516,7 +566,7 @@ def codex_session(rows, start, stop, fallback, metrics, pending_patches):
                 added, removed = diff_count(diff)
                 if not diff and op in {'add', 'create'}:
                     added = line_count(change.get('content'))
-                native_changes.append((cwd, path, op in {'add', 'create'}, added, removed))
+                native_changes.append((cwd, path, op in {'add', 'create'}, added, removed, at))
             times.append(at)
         if item_type == 'McpToolCall' and item.get('tool'):
             mcp_fallback[item_id or at] = (
@@ -537,11 +587,12 @@ def codex_session(rows, start, stop, fallback, metrics, pending_patches):
             if name in {'skill', 'use_skill', 'load_skill', 'read_file', 'spawn_agent', 'apply_patch',
                         'spawn_agents_on_csv'} or str(name).startswith('mcp__'):
                 args = parse_args(raw_args)
-            if name in {'bash', 'exec_command', 'exec', 'shell'}:
+            if name in SHELL_TOOLS:
+                args = parse_args(raw_args)
                 command = payload.get('input') or raw_args
-                if isinstance(command, str) and 'SKILL.md' in command:
+                if not args and isinstance(command, str):
                     args = {'command': command}
-            metrics.tool(name, args, payload.get('namespace') or '')
+            metrics.tool(name, args, payload.get('namespace') or '', cwd)
             times.append(at)
             if name == 'apply_patch':
                 patch = payload.get('input') or args.get('patch') or args.get('input')
@@ -554,7 +605,7 @@ def codex_session(rows, start, stop, fallback, metrics, pending_patches):
                 if not isinstance(result, str):
                     result = text_body(result)
                 if re.search(r'(?im)^Success[.!]|^Exit code: 0\b|\bexited with code 0\b', result):
-                    fallback_changes.extend((pending[0], *change) for change in pending[1])
+                    fallback_changes.extend((pending[0], *change, at) for change in pending[1])
                     times.append(at)
     codex_messages(metrics, messages, times)
     cutoff = min((at for at, _ in native.values()), default=stop)
@@ -606,8 +657,8 @@ def open_log(path, zstd):
 
 
 def scan(job):
-    source, path, start, stop, zstd, phrases = job
-    metrics = Metrics(phrases)
+    source, path, start, stop, zstd, phrases, first_prompt = job
+    metrics = Metrics(phrases, first_prompt)
     bad = Counter()
     fallback = path.name.split('.jsonl', 1)[0]
 
@@ -715,7 +766,8 @@ def read_history(path, start, stop, represented, metrics, sessions, missing):
                     continue
                 seen.add(identity)
                 day = datetime.fromtimestamp(at).date()
-                fallback[(sid, day)].append((at, len(WORDS.findall(text)), text if metrics.include_phrases else ''))
+                fallback[(sid, day)].append((at, len(WORDS.findall(text)),
+                                            text if metrics.include_phrases or metrics.include_first_prompt else ''))
                 projects[sid] = project_key(row.get('project'))
     except OSError:
         missing['unreadable_files'] += 1
@@ -732,7 +784,7 @@ def read_history(path, start, stop, represented, metrics, sessions, missing):
             continue
         uncovered_sessions.add(sid)
         for at, words, text in sorted(history_rows)[:missing_count]:
-            metrics.prompt(at, words, text)
+            metrics.prompt(at, words, text, projects[sid])
             by_session[sid].append(at)
             rows += 1
     for sid, times in by_session.items():
@@ -824,14 +876,65 @@ def rank(counter, limit=None):
     return [{'name': name, 'count': count} for name, count in rows[:limit] if count]
 
 
+def marketing_artifacts(metrics, names):
+    thoughts, texts, campaigns = set(), set(), set()
+    content, channels = Counter(), {}
+    for path, at in sorted(metrics.artifacts.items()):
+        parts = Path(path).parts
+        lowered = [part.lower() for part in parts]
+        if CONTEXT.search(parts[-1]):
+            thoughts.add(path)
+        post = bool(POST.search(parts[-1]))
+        if post:
+            texts.add(path)
+            content[datetime.fromtimestamp(at).date().isoformat()] += 1
+        campaign = next(('/'.join(parts[:i + 2]) for i, part in enumerate(lowered[:-2])
+                         if part in {'campaigns', 'кампании'} and i + 2 < len(parts)), None)
+        campaign = campaign or next(('/'.join(parts[:i + 1]) for i, part in enumerate(parts)
+                                     if CAMPAIGN.match(Path(part).stem)), None)
+        if campaign:
+            campaigns.add(campaign)
+        for i, part in enumerate(lowered[:-2]):
+            if part not in {'channels', 'каналы'}:
+                continue
+            channel = parts[i + 1]
+            row = channels.setdefault(channel, {'posts': 0, 'publications': 0, 'campaigns': Counter()})
+            row['posts'] += int(post)
+            published = any(part in {'published', 'опубликовано'} for part in lowered[i + 2:-1])
+            if published and post:
+                row['publications'] += 1
+            if campaign and post:
+                row['campaigns'][campaign] += 1
+            break
+    counts = {key: len(items) for key, items in
+              [('thoughts', thoughts), ('texts', texts), ('campaigns', campaigns), ('channels', channels)] if items}
+    aliases = {key: project_letter(i) for i, key in enumerate(sorted(campaigns))}
+    def named(path, fallback):
+        return {'alias': fallback} | ({'name': label(Path(path).name)} if names else {})
+    channel_rows = [
+        named(key, project_letter(i)) | {'posts': row['posts']} |
+        ({'publications': row['publications']} if row['publications'] else {}) |
+        {'campaigns': [named(campaign, aliases[campaign]) | {'count': count}
+                       for campaign, count in sorted(row['campaigns'].items())]}
+        for i, (key, row) in enumerate(sorted(channels.items()))
+    ]
+    voice = [named(path, project_letter(i)) | {'reads': metrics.voice_reads[path]}
+             for i, path in enumerate(sorted(set(metrics.voice_reads) |
+                                            {path for path in metrics.artifacts if VOICE.fullmatch(Path(path).name)}))]
+    return counts, {key: value for key, value in {
+        'content_days': dict(sorted(content.items())), 'channels': channel_rows, 'voice': voice,
+    }.items() if value}
+
+
 def aggregate(args):
     zstd = shutil.which('zstd')
     paths, history, discovered, missing = discover(args.source, Path.home(), zstd)
     since, until = args.since, args.until
     start, stop = (datetime.combine(day, datetime.min.time()).timestamp()
                    for day in (since, until + timedelta(days=1)))
-    jobs = [(source, path, start, stop, zstd, getattr(args, 'phrases', False)) for source, path, _ in paths]
-    totals = Metrics(getattr(args, 'phrases', False))
+    phrases, first_prompt = getattr(args, 'phrases', False), getattr(args, 'first_prompt', False)
+    jobs = [(source, path, start, stop, zstd, phrases, first_prompt) for source, path, _ in paths]
+    totals = Metrics(phrases, first_prompt)
     sessions, represented = {}, Counter()
     read, sources = Counter(), Counter()
     if jobs:
@@ -929,6 +1032,30 @@ def aggregate(args):
                      'last': quarter_stats(until - timedelta(days=quarter - 1), until)},
         'tokens': token_counts, 'coverage': coverage,
     }
+    result['daily'] = {day.isoformat(): totals.days[day] for day in dates}
+    names = getattr(args, 'names', False)
+    month_projects = defaultdict(list)
+    aliases = {path: project_letter(i) for i, path in enumerate(
+        sorted({path for _, path in totals.month_projects} | set(totals.projects)))}
+    for (month, path), count in sorted(totals.month_projects.items()):
+        month_projects[month].append({'count': count, 'alias': aliases[path]} |
+                                     ({'name': label(Path(path).name)} if names else {}))
+    if month_projects:
+        result['month_projects'] = dict(month_projects)
+    commands = defaultdict(list)
+    for (tool, command), count in sorted(totals.commands.items()):
+        commands[tool].append({'name': command, 'count': count})
+    if commands:
+        result['tool_commands'] = dict(commands)
+    counts, marketing = marketing_artifacts(totals, names)
+    if counts:
+        result['profile_counts'] = {'marketing': counts}
+    if marketing:
+        result['profile_details'] = {'marketing': marketing}
+    if totals.first_prompt and totals.first_prompt[0][1]:
+        at, prompt = totals.first_prompt[0]
+        result['first_prompt'] = {'text': prompt, 'date': datetime.fromtimestamp(at).date().isoformat(),
+                                  'consent': True}
     if totals.file_changes:
         activity = []
         for row in rank(totals.file_changes, 5):
@@ -969,6 +1096,8 @@ def main(argv=None):
     parser.add_argument('--name', default='')
     parser.add_argument('--names', action='store_true')
     parser.add_argument('--phrases', action='store_true')
+    parser.add_argument('--first-prompt', action='store_true',
+                        help='include the earliest observed prompt text in the local report')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--git', nargs='+', type=Path, default=[])
     parser.add_argument('-o', type=Path, default=Path('out/wrapped.json'))

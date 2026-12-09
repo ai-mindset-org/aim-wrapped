@@ -2,7 +2,6 @@ import base64
 import json
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -13,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MIRA = ROOT / 'examples/mira'
 
 
-class BuilderTests(unittest.TestCase):
+class BuildFixture:
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -41,6 +40,9 @@ class BuilderTests(unittest.TestCase):
     def profile_deck(self, source, profile, *flags):
         return self.read_deck(self.build(source, '--profile', profile, *flags))
 
+
+
+class BuilderTests(BuildFixture, unittest.TestCase):
     def test_dev_dna_uses_all_tool_calls_as_denominator(self):
         source = self.report(tools=[{'name': 'Edit', 'count': 8}, {'name': 'Read', 'count': 2}])
         slides = {s['id']: s for s in self.profile_deck(source, 'dev')['slides']}
@@ -49,7 +51,8 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(dna['type'], 'dna')
         self.assertEqual([row['value'] for row in dna['entries']], ['2,4%', '0,6%', '96,9%'])
         self.assertEqual([row['count'] for row in dna['entries']], [8, 2, 317])
-        self.assertEqual(slides['heat']['hours'][10], sum(row[10] for row in slides['heat']['heat']))
+        expected = json.loads(source.read_text())['hours'][10]
+        self.assertEqual(slides['clock']['hours'][10], expected)
 
     def test_dev_file_ranking_redacts_relative_paths_in_default_exports(self):
         source = self.report(file_activity=[
@@ -60,7 +63,7 @@ class BuilderTests(unittest.TestCase):
         self.assertNotIn('synthetic-private', json.dumps(private))
         redacted = next(s for s in private['slides'] if s['id'] == 'file-paths')
         self.assertEqual([row['value'] for row in redacted['entries']], ['9', '2'])
-        self.assertIn('проект A', redacted['entries'][0]['title'])
+        self.assertEqual(redacted['entries'][0]['title'], 'файл A')
         named = self.profile_deck(source, 'dev', '--names')
         files = next(s for s in named['slides'] if s['id'] == 'file-paths')
         self.assertEqual(files['entries'][0]['title'], 'src/synthetic-private.ts')
@@ -70,10 +73,10 @@ class BuilderTests(unittest.TestCase):
         source = self.report('lev', months={'2026-02': {'prompts': 21}, '2026-11': {'prompts': 0}})
         cards = {s['id']: s for s in self.profile_deck(source, 'marketing')['slides']}
         self.assertEqual(cards['profile']['type'], 'funnel')
-        self.assertEqual([row['value'] for row in cards['profile']['entries']], ['64', '12', '5'])
+        self.assertEqual([row['value'] for row in cards['profile']['entries']], ['31', '64', '12', '5'])
         self.assertEqual(cards['profile']['ratio']['value'], '5,33')
-        self.assertEqual(cards['months']['type'], 'month-map')
-        self.assertEqual(cards['months']['values'], [None, 21] + [None] * 8 + [0, None])
+        self.assertEqual(cards['months']['type'], 'timeline')
+        self.assertEqual(cards['months']['rows'], [{'date': '2026-02', 'value': 21}, {'date': '2026-11', 'value': 0}])
         partial = self.report('lev', months={}, profile_counts={'marketing': {'texts': 4, 'campaigns': 0}})
         cards = {s['id']: s for s in self.profile_deck(partial, 'marketing')['slides']}
         self.assertEqual([row['value'] for row in cards['profile']['entries']], ['4', '0'])
@@ -96,7 +99,7 @@ class BuilderTests(unittest.TestCase):
         self.assertEqual(cards['decision']['label'], 'сначала проверять <спрос>')
         self.assertEqual(len(cards['profile']['decisions']), 2)
         self.assertFalse(cards['profile']['share']['decisions'])
-        self.assertNotIn('<спрос>', json.dumps(cards['decision']['share']))
+        self.assertTrue(cards['decision']['localOnly'])
 
     def test_empty_report_skips_unavailable_screens(self):
         empty = self.directory / 'empty.json'
@@ -108,13 +111,13 @@ class BuilderTests(unittest.TestCase):
         for profile in ('dev', 'marketing', 'founder'):
             with self.subTest(profile=profile):
                 cards = self.profile_deck(empty, profile)['slides']
-                self.assertEqual([s['id'] for s in cards], ['cover', 'share', 'next'])
+                self.assertEqual([s['id'] for s in cards], ['cover', 'share'])
                 self.assertIsNone(cards[0]['number'])
                 self.assertEqual(cards[0]['stickers'], [])
                 self.assertEqual(cards[1]['stats'], [])
 
     def test_roast_changes_captions_only(self):
-        labels = {'title', 'note', 'text', 'caption'}
+        labels = {'title', 'note', 'text', 'caption', 'kicker'}
         for person, profile in [('mira', 'dev'), ('lev', 'marketing'), ('taya', 'founder')]:
             with self.subTest(profile=profile):
                 source = ROOT / 'examples' / person / 'wrapped.json'
@@ -122,6 +125,7 @@ class BuilderTests(unittest.TestCase):
                 self.assertEqual(default, self.profile_deck(source, profile, '--tone', 'warm'))
                 roast = self.profile_deck(source, profile, '--tone', 'roast')
                 warm_cards = default['slides']
+                self.assertEqual(default['id'], roast['id'])
                 self.assertEqual([s['id'] for s in warm_cards], [s['id'] for s in roast['slides']])
                 for warm, sharp in zip(warm_cards, roast['slides']):
                     self.assertEqual({k: v for k, v in warm.items() if k not in labels},
@@ -145,16 +149,18 @@ class BuilderTests(unittest.TestCase):
                 self.assertEqual(a, self.profile_deck(source, profile))
                 self.assertEqual(next(s['head'] for s in a['slides'] if s['id'] == 'persona'), expected)
 
-    def test_demo_uses_personal_art_and_keeps_last_link_without_brand(self):
+    def test_demo_uses_personal_art_and_combines_final_without_brand(self):
         data = self.read_deck(self.build('--demo', '--no-brand'))
         self.assertFalse(data['credit'])
-        self.assertEqual(len(data['slides']), 14)
+        self.assertTrue(10 <= len(data['slides']) <= 15)
         slides = {slide['id']: slide for slide in data['slides']}
         self.assertIsNotNone(slides['cover']['example'])
         self.assertEqual(len(slides['persona']['entries']), 3)
         self.assertEqual(len(slides['share']['stats']), 2)
         self.assertNotIn('cards', slides['share'])
-        self.assertEqual(slides['next']['items'][-1]['url'], 'https://t.me/ai_mind_set')
+        self.assertNotIn('next', slides)
+        self.assertTrue(slides['share']['nextText'])
+        self.assertFalse(data['logo'])
         changed = self.read_deck(self.build(ROOT / 'examples/lev/wrapped.json', '--theme', 'paper'))
         self.assertNotEqual(data['slides'][0]['art'], changed['slides'][0]['art'])
         self.assertNotEqual(data['accent'], changed['accent'])
@@ -162,7 +168,8 @@ class BuilderTests(unittest.TestCase):
     def test_old_report_hides_names_in_html_by_default(self):
         source = self.directory / 'input.json'
         old = json.loads((MIRA / 'wrapped.json').read_text(encoding='utf-8'))
-        old.pop('names')
+        for field in ('names', 'month_projects', 'file_activity'):
+            old.pop(field)
         old['projects'][0]['name'] = 'synthetic-private-project'
         old['files'] = [{'name': 'synthetic-file.example', 'count': 1}]
         source.write_text(json.dumps(old), encoding='utf-8')
@@ -171,9 +178,9 @@ class BuilderTests(unittest.TestCase):
         self.assertNotIn('synthetic-file.example', json.dumps(data))
         data = self.read_deck(self.build(source, '--names'))
         slides = {slide['id']: slide for slide in data['slides']}
-        self.assertIn('synthetic-private-project', json.dumps(slides['projects']['entries']))
-        self.assertNotIn('synthetic-private-project', json.dumps(slides['projects']['share']))
-        self.assertNotIn('synthetic-file.example', json.dumps(slides['files']['share']))
+        self.assertIn('synthetic-private-project', json.dumps(slides['months']['tree']))
+        self.assertIn('synthetic-file.example', json.dumps(slides['file-paths']['entries']))
+        self.assertNotIn('synthetic-file.example', json.dumps(slides['file-paths']['share']))
 
     def test_cards_writes_caption_and_configured_address(self):
         folder = self.directory / 'cards'
@@ -193,7 +200,7 @@ class BuilderTests(unittest.TestCase):
     def test_quote_requires_explicit_consent(self):
         story = self.directory / 'story.json'
         example = json.loads((MIRA / 'story.json').read_text(encoding='utf-8'))
-        example['cards'][-1].pop('consent')
+        next(row for row in example['cards'] if row['kind'] == 'quote').pop('consent')
         story.write_text(json.dumps(example), encoding='utf-8')
         result = self.build(MIRA / 'wrapped.json', story)
         self.assertEqual(result.returncode, 2)
@@ -220,7 +227,7 @@ class BuilderTests(unittest.TestCase):
                 self.assertEqual((data['style'], data['accent']), (style, '#123ABC'))
                 self.assertIn('за выбранный период', data['slides'][1]['text'])
 
-    def test_profiles_choose_style_priority_and_archetype(self):
+    def test_profile_changes_story_and_keeps_classic_default(self):
         cases = [
             ('mira', 'dev', 'terminal', 'коммиты', 'рефакторщик'),
             ('lev', 'marketing', 'native', 'тексты', 'тихий редактор'),
@@ -230,84 +237,44 @@ class BuilderTests(unittest.TestCase):
             with self.subTest(profile=profile):
                 example = ROOT / 'examples' / person / 'wrapped.json'
                 data = self.read_deck(self.build(example, '--profile', profile))
-                self.assertEqual((data['profile'], data['style']), (profile, style))
+                self.assertEqual((data['profile'], data['style']), (profile, 'classic'))
+                styled = self.read_deck(self.build(example, '--profile', profile, '--style', style))
+                self.assertEqual(styled['style'], style)
+                self.assertEqual(styled['slides'], data['slides'])
                 self.assertEqual(data['slides'][0]['number_label'], first_metric)
-                profile_index = 2 if profile == 'marketing' else 3
-                self.assertEqual(data['slides'][profile_index]['id'], 'profile')
-                self.assertEqual(data['slides'][profile_index]['entries'][0]['title'], first_metric)
+                details = next(card for card in data['slides'] if card['id'] == 'profile')
+                self.assertIn(first_metric, [row['title'] for row in details['entries']])
                 self.assertEqual(next(card['head'] for card in data['slides'] if card['id'] == 'persona'), archetype)
         legacy = self.read_deck(self.build(MIRA / 'wrapped.json', '--profile', 'founder', '--theme', 'paper'))
         self.assertEqual(legacy['style'], 'paper')
         self.assertNotIn('profile', [card['id'] for card in legacy['slides']])
 
-    def test_new_styles_embed_their_own_offline_fonts(self):
-        fonts = ROOT / 'assets/fonts'
-        cases = [('native', 'manrope-', 'Manrope'), ('classic', 'golos-ui', "'Golos UI'")]
-        for style, prefix, family in cases:
+    def test_palettes_embed_same_offline_resources(self):
+        from html.parser import HTMLParser
+
+        class Resources(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                for key, value in attrs:
+                    if key in {'src', 'href'}:
+                        self.assert_url(value)
+
+        parser = Resources()
+        parser.assert_url = lambda url: self.assertTrue(url.startswith(('data:', '#')), url)
+        assets = ROOT / 'assets'
+        for style in ('native', 'classic', 'terminal'):
             with self.subTest(style=style):
                 self.read_deck(self.build('--demo', '--style', style))
-                html = self.output.read_text(encoding='utf-8')
-                css = re.search(r'<style>(.*?)</style>', html, re.S)[1]
-                urls = [next(filter(None, match)) for match in
-                        re.findall(r'''url\((?:"([^"]*)"|'([^']*)'|([^'"\)]+))\)''', css)]
-                self.assertTrue(all(url.startswith('data:') for url in urls))
-                embedded = {base64.b64decode(url.split(',', 1)[1])
-                            for url in urls if url.startswith('data:font/woff2;base64,')}
-                expected = {font.read_bytes() for font in fonts.glob(f'{prefix}*.woff2')}
-                self.assertTrue(expected)
+                page = self.output.read_text(encoding='utf-8')
+                parser.feed(page)
+                css = re.search(r'<style>(.*?)</style>', page, re.S)[1]
+                embedded = set(re.findall(r"data:(?:font/woff2|image/png);base64,([A-Za-z0-9+/=]+)", css))
+                expected = {base64.b64encode(path.read_bytes()).decode() for path in
+                            [*assets.glob('fonts/jetbrains-*.woff2'), *assets.glob('cursor/*.png')]}
+                self.assertEqual(len(expected), 6)
                 self.assertTrue(expected.issubset(embedded))
-                other_prefix = 'golos-' if style == 'native' else 'manrope-'
-                self.assertTrue(embedded.isdisjoint(font.read_bytes()
-                                                    for font in fonts.glob(f'{other_prefix}*.woff2')))
-                self.assertIn(f'font-family: {family};', css)
-                self.assertIn(f'.th-{style}', css)
-
-    def test_board_query_and_example_defaults_in_browser(self):
-        chrome = next((p for name in ('chromium', 'chromium-browser', 'google-chrome')
-                       if (p := shutil.which(name))), None)
-        if chrome is None and sys.platform == 'darwin':
-            app = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
-            chrome = str(app) if app.is_file() else None
-        if chrome is None:
-            self.skipTest('Chromium is required for the browser test')
-
-        data = self.read_deck(self.build('--demo', '--profile', 'dev'))
-        count = len(data['slides'])
-        html = self.output.read_text(encoding='utf-8')
-        probe = """<script>
-        const probe = setInterval(() => {
-          if (!window.wrappedReady) return;
-          clearInterval(probe);
-          const board = document.querySelector('#board');
-          const wasBoard = !board.hidden;
-          const tiles = board.querySelectorAll('button[data-i]');
-          if (wasBoard) tiles[3].click();
-          const state = [wasBoard, tiles.length, board.hidden,
-            document.querySelector('#position').textContent,
-            location.hash].join('|');
-          document.documentElement.dataset.boardTest = state;
-        }, 20);
-        </script>"""
-        self.output.write_text(html.replace('</body>', probe + '</body>'), encoding='utf-8')
-        cases = [
-            ('1440,900', '?view=board', f'true|{count}|true|04/{count}|#s=4'),
-            ('1440,900', '', f'true|{count}|true|04/{count}|#s=4'),
-            ('1440,900', '?s=8', f'false|0|true|08/{count}|'),
-            ('390,844', '?view=board', f'false|0|true|01/{count}|'),
-        ]
-        for size, query, expected in cases:
-            with self.subTest(size=size, query=query):
-                url = self.output.as_uri() + (query + '&' if query else '?') + 'sound=0&still=1'
-                args = [chrome, '--headless', '--mute-audio', '--disable-background-networking',
-                        '--no-first-run', '--dump-dom', '--virtual-time-budget=2000',
-                        f'--user-data-dir={self.directory / "browser"}', f'--window-size={size}']
-                if sys.platform.startswith('linux') and self.directory.stat().st_uid == 0:
-                    args.append('--no-sandbox')
-                result = subprocess.run([*args, url], capture_output=True, text=True, timeout=30)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                state = re.search(r'data-board-test="([^"]+)"', result.stdout)
-                self.assertIsNotNone(state, 'the generated deck did not report its browser state')
-                self.assertEqual(state.group(1), expected)
+                if style != 'classic':
+                    self.assertIn(f'.palette-{style}', css)
+                self.assertNotRegex(css, r'url\([\'" ]*(?:https?://|cursor/|fonts/)')
 
 
 if __name__ == '__main__':

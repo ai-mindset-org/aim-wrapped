@@ -1,27 +1,35 @@
-/* AIM Wrapped · бумага, механические щелчки и финальный аккорд */
-const Audio = window.AudioContext || window.webkitAudioContext;
-const SOUND_SESSION_SETTING = 'aim-wrapped-sound-v2';
-try { localStorage.removeItem('aim-wrapped-sound'); } catch {}
+/* AIM Wrapped · бумага, механические щелчки, подложка из аккордов, комната (реверб) и финальный аккорд */
+const SoundContext = window.AudioContext || window.webkitAudioContext;
+const SOUND_PREF = 'aim-personal-wrapped-sound-v1';
 
-function createSound(allowed) {
-  const available = allowed && Boolean(Audio);
-  let preference = true;
-  let ctx, master, compressor, scene, noiseBuffer, resuming, silentAudio, revision = 0, voices = 0;
+function createSound(allowed, muted = false) {
+  const available = allowed && Boolean(SoundContext);
+  let preference = !muted;
+  let ctx, master, compressor, scene, noiseBuffer, resuming, silentAudio, wet, bedBus, bed, revision = 0, voices = 0;
   if (available) {
-    try { preference = sessionStorage.getItem(SOUND_SESSION_SETTING) !== '0'; } catch {}
+    try { preference = preference && sessionStorage.getItem(SOUND_PREF) !== '0'; } catch {}
   }
 
   function prepare() {
     if (!available || !preference) return false;
     try {
       if (!ctx) {
-        ctx = new Audio();
+        ctx = new SoundContext();
         master = ctx.createGain();
         master.gain.value = 0.9;
         compressor = ctx.createDynamicsCompressor();
         compressor.threshold.value = -14;
         compressor.ratio.value = 4;
         master.connect(compressor).connect(ctx.destination);
+        // Комната: короткий хвост из затухающего шума, общий для щелчков и подложки.
+        wet = ctx.createGain();
+        wet.gain.value = 0.26;
+        const room = ctx.createConvolver();
+        room.buffer = impulse(1.8, 2.8);
+        wet.connect(room).connect(master);
+        bedBus = ctx.createGain();
+        bedBus.connect(master);
+        bedBus.connect(wet);
       }
       return true;
     } catch { return false; }
@@ -44,6 +52,58 @@ function createSound(allowed) {
     return resuming;
   }
 
+  function impulse(seconds, decay) {
+    const rate = ctx.sampleRate, length = Math.floor(rate * seconds), buffer = ctx.createBuffer(2, length, rate);
+    for (let c = 0; c < 2; c++) {
+      const data = buffer.getChannelData(c);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
+    }
+    return buffer;
+  }
+
+  // Подложка: тихий аккорд на каждый экран, переход между аккордами за секунду.
+  const CHORDS = [
+    [220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 196, 246.94],
+    [146.83, 174.61, 220], [174.61, 220, 293.66], [196, 246.94, 329.63], [220, 277.18, 329.63]
+  ];
+  function bedStop(fade = 0.9) {
+    if (!bed) return;
+    const old = bed, t = ctx.currentTime;
+    bed = null;
+    old.gain.cancelScheduledValues(t);
+    old.gain.setTargetAtTime(0.0001, t, fade / 3);
+    setTimeout(() => { old.oscs.forEach(o => { try { o.stop(); } catch {} }); old.disconnect(); }, fade * 1000 + 500);
+  }
+  function pad(index, final = false) {
+    if (!preference || !ctx || ctx.state !== 'running') return;
+    bedStop();
+    const t = ctx.currentTime, gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+    const lfo = ctx.createOscillator(), depth = ctx.createGain();
+    filter.type = 'lowpass';
+    filter.frequency.value = final ? 1100 : 720;
+    filter.Q.value = 0.5;
+    lfo.frequency.value = 0.07;
+    depth.gain.value = 240;
+    lfo.connect(depth).connect(filter.frequency);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(final ? 0.03 : 0.02, t + 1.4);
+    filter.connect(gain).connect(bedBus);
+    const chord = final ? [196, 246.94, 293.66, 392] : CHORDS[index % CHORDS.length];
+    const oscs = [lfo];
+    chord.forEach((hz, i) => [-7, 7].forEach(cents => {
+      const osc = ctx.createOscillator();
+      osc.type = i ? 'sine' : 'triangle';
+      osc.frequency.value = i ? hz : hz / 2;
+      osc.detune.value = cents;
+      osc.connect(filter);
+      osc.start(t);
+      oscs.push(osc);
+    }));
+    lfo.start(t);
+    gain.oscs = oscs;
+    bed = gain;
+  }
+
   function clear() {
     revision++;
     if (!scene) return;
@@ -57,8 +117,8 @@ function createSound(allowed) {
     if (!available) return;
     preference = value;
     if (preference) unlock();
-    else { clear(); silentAudio?.pause(); }
-    if (persist) { try { sessionStorage.setItem(SOUND_SESSION_SETTING, preference ? '1' : '0'); } catch {} }
+    else { clear(); if (ctx) bedStop(0.25); silentAudio?.pause(); }
+    if (persist) { try { sessionStorage.setItem(SOUND_PREF, preference ? '1' : '0'); } catch {} }
   }
 
   function voice(node, time, duration, volume, attack) {
@@ -67,8 +127,14 @@ function createSound(allowed) {
     envelope.gain.setValueAtTime(0.0001, time);
     envelope.gain.exponentialRampToValueAtTime(volume * 2, time + attack);
     envelope.gain.exponentialRampToValueAtTime(0.0001, time + duration);
-    envelope.connect(scene);
-    node.onended = () => envelope.disconnect();
+    // Лёгкая стереопанорама: щелчки расходятся по сторонам и не сидят в одной точке.
+    let pan = null;
+    if (ctx.createStereoPanner) {
+      pan = ctx.createStereoPanner();
+      pan.pan.value = (Math.random() * 2 - 1) * 0.38;
+      envelope.connect(pan).connect(scene);
+    } else envelope.connect(scene);
+    node.onended = () => { envelope.disconnect(); pan?.disconnect(); };
     return envelope;
   }
 
@@ -110,10 +176,19 @@ function createSound(allowed) {
       noise(t, 0.045, 0.040, 1720, 860);
     },
     tap: t => tone(t, 0.10, 0.085, 525, 240, 'triangle'),
-    paper: t => noise(t, 0.46, 0.18, 2450, 620, 0.038),
+    paper: t => {
+      noise(t, 0.5, 0.16, 2450, 520, 0.05);
+      tone(t + 0.02, 0.2, 0.05, 118, 54, 'sine', 0.012);
+    },
     tear: t => {
       noise(t, 0.32, 0.18, 3650, 920, 0.025);
       noise(t + 0.07, 0.22, 0.10, 2900, 410, 0.012);
+      tone(t + 0.03, 0.18, 0.045, 104, 50, 'sine', 0.01);
+    },
+    land: t => {
+      [1046.5, 1568, 2093, 3136].forEach((hz, i) =>
+        tone(t + i * 0.014, 1.1 - i * 0.22, 0.05 / (i + 1), hz, hz * .998, 'sine', 0.003));
+      tone(t, 0.22, 0.07, 140, 62, 'sine', 0.004);
     },
     slap: t => {
       noise(t, 0.095, 0.19, 2150, 420);
@@ -140,9 +215,11 @@ function createSound(allowed) {
       tone(t, 0.095, 0.076, pitch, pitch * .96, 'triangle');
       noise(t, 0.042, 0.046, 2150, 1380);
     },
-    chord: t => [196, 246.94, 293.66, 392].forEach((hz, i) => {
-      for (const pitch of [hz, hz * 2]) tone(t + i * 0.035, 0.59 - i * 0.05, 0.09, pitch, pitch, i ? 'sine' : 'triangle', 0.028);
-    })
+    chord: t => {
+      [98, 196, 246.94, 293.66, 392, 493.88, 587.33, 783.99].forEach((hz, i) =>
+        tone(t + i * 0.055, 1.9 - i * 0.12, i < 2 ? 0.08 : 0.055, hz, hz, i < 2 ? 'triangle' : 'sine', 0.02));
+      noise(t, 0.9, 0.05, 5200, 1800, 0.2);
+    }
   };
 
   function cue(effect, index = 0) {
@@ -159,17 +236,24 @@ function createSound(allowed) {
     if (!scene) {
       scene = ctx.createGain();
       scene.connect(master);
+      scene.connect(wet);
     }
     effects[effect](ctx.currentTime, index);
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) silentAudio?.pause();
+    if (document.hidden) { silentAudio?.pause(); if (ctx) bedStop(0.2); }
     else if (preference && ctx) unlock();
   });
 
+  function bedFor(index, final = false) {
+    if (!preference || !ctx) return;
+    if (ctx.state === 'running') return pad(index, final);
+    resuming?.then(() => { if (ctx.state === 'running' && preference) pad(index, final); });
+  }
+
   return {
-    available, prepare, unlock, setEnabled, clear, cue,
+    available, prepare, unlock, setEnabled, clear, cue, bed: bedFor,
     get enabled() { return available && preference; },
     get running() { return ctx?.state === 'running'; },
     get debug() { return { voices, state: ctx?.state || 'uninitialized', compressor: Boolean(compressor), audioSession: navigator.audioSession?.type || null }; }
@@ -177,26 +261,16 @@ function createSound(allowed) {
 }
 
 const branches = {
-  cover: [['.cover-logo', 'glyph'], ['.cv-title', 'brush']],
-  note: [['.w', 'type', 5], ['[data-draw]', 'brush']],
-  versus: [['.vs-row', 'brush'], ['[data-draw]', 'brush']],
-  big: [['.huge.txt', 'drop']],
-  timeline: [['.lab-reel [data-art-cue]', 'glyph', 2]],
-  grid4: [['[data-a=flip]', 'brush']],
-  stairs: [['[data-a=grow]', 'grow']],
-  cloud: [['.cl-title', 'brush', 2]],
+  cover: [['.cover-figure', 'glyph'], ['.cv-title', 'brush']],
+  timeline: [['.month-index [data-art-cue]', 'glyph', 2]],
+  receipt: [['.receipt-grid li', 'brush', 2]],
+  matrix: [['.calendar-group', 'grow']],
+  clock: [['.clock-tick', 'type', 4]],
+  dna: [['.dna-row', 'type']],
   bars: [['[data-a=grow]', 'grow']],
-  hill: [['.tok', 'drop'], ['.file-hill [data-art-cue]', 'type']],
-  quotes: [['.q', 'drop']],
-  cta: [['.finish-logo', 'glyph'], ['.tix-i', 'brush']],
-  shrink: [['.sh-long .drop', 'type', 2], ['.sh-res', 'drop']],
-  tree: [['.tr-l', 'type', 2], ['.tr-flat', 'brush'], ['.tr-bar', 'stamp']],
-  sign: [['.code-sign [data-art-cue]', 'glyph']],
-  metrics: [['.glyph-column', 'grow', 2]],
-  harness: [['.glyph-column', 'grow', 3], ['.harness-tree [data-art-cue]', 'type', 3]],
   results: [['.facts li', 'brush', 2]],
-  people: [['.art-score', 'drop']],
-  oborot: [['.oborot-card', 'drop'], ['.oborot-art [data-art-cue]', 'glyph']]
+  persona: [['.letter-tile', 'drop', 2]],
+  share: [['.summary-art', 'glyph']],
 };
 
 const delay = el => parseFloat(el.style.getPropertyValue('--d')) || Number(el.dataset.t) || 0;

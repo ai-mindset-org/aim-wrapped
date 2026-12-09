@@ -38,7 +38,7 @@ def item(item_type, when, **fields):
     return event('item_completed', when, item={'type': item_type, **fields})
 
 
-class CollectorTests(unittest.TestCase):
+class CollectFixture:
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -53,6 +53,9 @@ class CollectorTests(unittest.TestCase):
     def aggregate(self, source='auto', since=date(2026, 1, 1), until=date(2026, 12, 31)):
         return collect.aggregate(argparse.Namespace(source=source, name='Demo', since=since, until=until))
 
+
+
+class CollectorTests(CollectFixture, unittest.TestCase):
     def test_claude_old_order_and_history_mirror(self):
         start = '2026-03-05T10:00:00'
         answer = '2026-03-05T10:04:00'

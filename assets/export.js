@@ -1,10 +1,11 @@
-/* Offline PNG and ZIP export using the same slide renderer as the deck. */
+/* Сохранение PNG, ZIP и листа в браузере из того же шаблона, что рисует экран. */
 (() => {
+  if (PNG) return;
   const dialog = $('#list-dialog'), list = $('#list-items'), status = $('#export-status');
-  const name = (i, format) => `aim-wrapped-${nn(i + 1)}-${format === 'square' ? '1x1' : '9x16'}.png`;
   const css = $('style').textContent.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const name = (index, format) => `aim-wrapped-${nn(index + 1)}-${format === 'square' ? '1x1' : '9x16'}.png`;
   const checked = () => [...list.querySelectorAll('input:checked')].map(node => Number(node.value));
-  let prepared, sharing = false, exporting = false;
+  let exporting = false;
 
   function download(blob, filename) {
     const url = URL.createObjectURL(blob), link = document.createElement('a');
@@ -16,40 +17,34 @@
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
-  function exportSlide(raw, includeNames) {
-    if (raw.id === 'decision' || raw.type === 'register') {
-      return {...raw, ...raw.share, hiddenDetails: true};
-    }
-    let slide = includeNames ? raw : {...raw, ...raw.share};
-    if (!includeNames && raw.id === 'memory') slide = {...raw, cards: []};
-    if (!includeNames && ['models', 'tools'].includes(raw.id) && raw.entries.length) {
-      slide = {...raw, entries: [], hiddenDetails: true, note: ''};
-    }
-    if (!includeNames && raw.id === 'files') slide = {...slide, groups: []};
-    return slide;
-  }
-
-  async function cardImage(index, format, includeNames = false) {
+  async function cardImage(index, format) {
     await document.fonts.ready;
-    const slide = exportSlide(data.slides[index], includeNames);
-    const holder = document.createElement('div');
-    holder.innerHTML = slideHTML(slide, index, data.slides.length);
-    const card = holder.firstElementChild;
     const square = format === 'square';
     const height = square ? 450 : 800;
-    card.classList.add('cur');
+    const holder = document.createElement('div');
+    holder.innerHTML = slideHTML(publicSlide(data.slides[index]), index, data.slides.length, true);
+    const card = holder.firstElementChild;
+    card.classList.add('cur', 'on');
     if (square) card.classList.add('square');
-    card.querySelectorAll('[data-count]').forEach(node => { node.textContent = fmt(+node.dataset.count); });
-    card.querySelectorAll('button').forEach(button => button.remove());
+    card.querySelectorAll('[data-count]').forEach(node => { node.textContent = fmt(Number(node.dataset.count)); });
+    card.querySelectorAll('button,.turn-hint').forEach(node => node.remove());
     const content = new XMLSerializer().serializeToString(card);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="450" height="${height}" viewBox="0 0 450 ${height}"><foreignObject width="450" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" class="app exported" style="width:450px;height:${height}px;position:relative;padding:0;display:block;font-family:var(--mono)"><style>${css}</style>${content}</div></foreignObject></svg>`;
-    const img = new Image();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="450" height="${height}" viewBox="0 0 450 ${height}">
+      <foreignObject width="450" height="${height}">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="still">
+          <div class="app exported palette-${data.style}" style="--red:${data.accent};width:450px;height:${height}px;position:relative;padding:0;display:block">
+            <style>${css}</style>${content}
+          </div>
+        </div>
+      </foreignObject>
+    </svg>`;
+    const image = new Image();
     await new Promise((resolve, reject) => {
-      img.onload = resolve;
-      img.onerror = () => reject(new Error('Card image could not be decoded'));
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      image.onload = resolve;
+      image.onerror = () => reject(new Error('Card image could not be decoded'));
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     });
-    return img;
+    return image;
   }
 
   function encodePNG(canvas) {
@@ -57,54 +52,55 @@
       canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png'));
   }
 
-  async function png(index, format, includeNames = false) {
-    const img = await cardImage(index, format, includeNames);
+  async function png(index, format) {
+    const image = await cardImage(index, format);
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = format === 'square' ? 1080 : 1920;
     const ctx = canvas.getContext('2d');
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    if (!ctx.getImageData(0, 0, 1, 1).data[3]) throw new Error('Empty card image');
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (!ctx.getImageData(540, canvas.height / 2, 1, 1).data[3]) throw new Error('Empty card image');
     return encodePNG(canvas);
   }
 
-  function fillBackground(canvas) {
+  function surface(width, height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
     const ctx = canvas.getContext('2d');
-    const style = getComputedStyle(document.body);
-    ctx.fillStyle = style.getPropertyValue('--export-bg') || style.getPropertyValue('--ui');
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = style.getPropertyValue('--export-ink') || style.getPropertyValue('--ui-ink');
-    return ctx;
+    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--field');
+    ctx.fillRect(0, 0, width, height);
+    return {canvas, ctx};
   }
 
-  async function downloadBoard() {
-    if (exporting) return;
-    exporting = true;
-    status.textContent = L.busy;
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = 2400;
-      canvas.height = 1350;
-      const ctx = fillBackground(canvas);
-      const columns = Math.min(7, data.slides.length), gap = 20;
-      const rows = Math.ceil(data.slides.length / columns);
-      const width = Math.min((canvas.width - 80 - (columns - 1) * gap) / columns,
-        (canvas.height - 80 - (rows - 1) * gap) / rows * 9 / 16);
-      const height = width * 16 / 9;
-      const left = (canvas.width - columns * width - (columns - 1) * gap) / 2;
-      const top = (canvas.height - rows * height - (rows - 1) * gap) / 2;
-      for (let i = 0; i < data.slides.length; i++) {
-        const img = await cardImage(i, 'story');
-        ctx.drawImage(img, left + i % columns * (width + gap),
-          top + Math.floor(i / columns) * (height + gap), width, height);
-      }
-      download(await encodePNG(canvas), 'aim-wrapped-board.png');
-      status.textContent = L.done;
-    } catch {
-      status.textContent = L.failed;
-    } finally {
-      exporting = false;
+  async function board(indices) {
+    const {canvas, ctx} = surface(2400, 1350);
+    const columns = Math.min(7, indices.length), gap = 20;
+    const rows = Math.ceil(indices.length / columns);
+    const width = Math.min((canvas.width - 80 - (columns - 1) * gap) / columns,
+      (canvas.height - 80 - (rows - 1) * gap) / rows * 9 / 16);
+    const height = width * 16 / 9;
+    const left = (canvas.width - columns * width - (columns - 1) * gap) / 2;
+    const top = (canvas.height - rows * height - (rows - 1) * gap) / 2;
+    for (const [i, index] of indices.entries()) {
+      ctx.drawImage(await cardImage(index, 'story'), left + i % columns * (width + gap),
+        top + Math.floor(i / columns) * (height + gap), width, height);
     }
+    return encodePNG(canvas);
+  }
+
+  async function collage(indices) {
+    const {canvas, ctx} = surface(1080, 1350);
+    const gap = 18, height = 1238, largeWidth = height * 9 / 16;
+    const smallHeight = (height - gap * 2) / 3, smallWidth = smallHeight * 9 / 16;
+    const left = (1080 - largeWidth - (indices.length > 1 ? 20 + smallWidth : 0)) / 2;
+    const smallTop = 56 + (height - (indices.length - 1) * smallHeight - (indices.length - 2) * gap) / 2;
+    for (const [i, index] of indices.entries()) {
+      const image = await cardImage(index, 'story');
+      if (i === 0) ctx.drawImage(image, left, 56, largeWidth, height);
+      else ctx.drawImage(image, left + largeWidth + 20, smallTop + (i - 1) * (smallHeight + gap), smallWidth, smallHeight);
+    }
+    return encodePNG(canvas);
   }
 
   const crcTable = Array.from({length:256}, (_, n) => { for (let k=0;k<8;k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
@@ -122,205 +118,76 @@
     return new Blob([...chunks,...directory,end], {type:'application/zip'});
   }
 
-  function prepare(index) {
-    if (!navigator.share || !navigator.canShare || prepared?.index === index || PNG) return undefined;
-    const entry = {index, file: null};
-    entry.pending = png(index, 'story').then(blob => {
-      entry.file = new File([blob], name(index, 'story'), {type: 'image/png'});
-    }).catch(() => { prepared = prepared === entry ? undefined : prepared; });
-    prepared = entry;
-    return entry;
-  }
-
-  async function one(index) {
-    if (sharing) return;
-    if (prepared?.index !== index) prepare(index);
-    const entry = prepared?.index === index ? prepared : null;
-    if (entry && !entry.file) {
-      showStatus(L.busy);
-      await entry.pending;
-      if (entry.file) {
-        if (cur === index) showStatus(L.ready);
-        return;
-      }
-    }
-    const filename = name(index, 'story');
-    sharing = true;
-    try {
-      if (entry?.file) {
-        try {
-          const files = [entry.file];
-          if (navigator.canShare({files})) {
-            await navigator.share({files});
-            return;
-          }
-        } catch (error) {
-          if (error.name === 'AbortError') return;
-          showStatus(L.shareFailed);
-        }
-        download(entry.file, filename);
-      } else {
-        showStatus(L.busy);
-        download(await png(index, 'story'), filename);
-        showStatus(L.done);
-      }
-    } catch {
-      showStatus(L.failed);
-    } finally {
-      sharing = false;
-    }
-  }
-
-  async function run(indices, asZip) {
+  async function run(task) {
     if (exporting) return;
-    if (!indices.length) { status.textContent = L.empty; return; }
+    exporting = true;
+    status.textContent = t('готовим PNG…','preparing PNG…');
+    try {
+      const message = await task();
+      status.textContent = message || t('готово.', 'done.');
+    } catch {
+      status.textContent = t('картинка не сохранилась.', 'the image could not be saved.');
+    } finally { exporting = false; }
+  }
+
+  function selection(action) {
+    const indices = checked();
+    if (!indices.length) {
+      status.textContent = t('выбери хотя бы один экран.', 'select at least one screen.');
+      return;
+    }
+    run(() => action(indices));
+  }
+
+  function save(format) {
+    const index = cur;
+    run(async () => download(await png(index, format), name(index, format)));
+  }
+
+  $('#save').textContent = t('сохранить', 'save');
+  $('#list-title').textContent = t('сохранить картинкой', 'save image');
+  $('#list-hint').textContent = t('личные тексты и названия скрываются в PNG.', 'personal text and names are hidden in PNG.');
+  $('#copy-current').textContent = t('копировать PNG', 'copy PNG');
+  $('#multiple-label').textContent = t('открытые экраны', 'viewed screens');
+  $('#format-label').textContent = t('формат ZIP', 'ZIP format');
+  $('#format-both').textContent = t('оба', 'both');
+  $('#download-zip').textContent = 'ZIP';
+  $('#board-download').textContent = t('борд', 'board');
+  $('#collage-download').textContent = t('коллаж', 'collage');
+  $('#save').onclick = () => {
+    const opened = STILL ? data.slides.length - 1 : progress.opened;
+    const visible = data.slides.slice(0, opened + 1);
+    list.innerHTML = visible.map((s, i) => `<div class="list-row">
+      <label><input type="checkbox" value="${i}"${i === cur ? ' checked' : ''}> ${nn(i + 1)} · ${esc(s.title)}</label></div>`).join('');
+    status.textContent = '';
+    dialog.showModal();
+  };
+  $('#save-story').onclick = () => save('story');
+  $('#save-square').onclick = () => save('square');
+  $('#copy-current').onclick = () => run(async () => {
+    const filename = name(cur, 'story'), pending = png(cur, 'story');
+    try {
+      if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.write([new ClipboardItem({'image/png': pending})]);
+      return t('PNG в буфере обмена.', 'PNG copied to clipboard.');
+    } catch {
+      download(await pending, filename);
+      return t('PNG сохранён файлом.', 'PNG saved as a file.');
+    }
+  });
+  $('#download-zip').onclick = () => selection(async indices => {
     const chosen = $('input[name="format"]:checked', dialog).value;
     const formats = chosen === 'both' ? ['story', 'square'] : [chosen];
-    const includeNames = $('#private-names').checked;
-    exporting = true;
-    status.textContent = L.busy;
-    try {
-      const files = [];
-      for (const index of indices) {
-        for (const format of formats) files.push([name(index, format), await png(index, format, includeNames)]);
-      }
-      if (asZip || files.length > 1) download(await zip(files), 'aim-wrapped.zip');
-      else download(files[0][1], files[0][0]);
-      status.textContent = L.done;
-    } catch {
-      status.textContent = L.failed;
-    } finally {
-      exporting = false;
+    const files = [];
+    for (const index of indices) {
+      for (const format of formats) files.push([name(index, format), await png(index, format)]);
     }
-  }
-
-  const defaults = ['share', 'cover', 'surprise', 'persona'].map(id => data.slides.findIndex(s => s.id === id));
-  const selected = [...new Set([...defaults.filter(i => i >= 0), ...data.slides.keys()])].slice(0, 4);
-  let bundle;
-  function prepareBundle() {
-    const indices = [...selected];
-    const entry = {};
-    bundle = entry;
-    entry.pending = (async () => {
-      const cards = [];
-      for (const index of indices) cards.push(file(await png(index, 'story'), name(index, 'story')));
-      entry.files = [file(await collage(cards), 'aim-wrapped-set.png'), ...cards];
-      return entry.files;
-    })().catch(() => {
-      if (bundle === entry) bundle = null;
-      return null;
-    });
-    return entry;
-  }
-  const caption = data.caption;
-  async function collage(cards) {
-    const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1350;
-    const ctx = fillBackground(canvas);
-    await document.fonts.ready;
-    const height = 1238, gap = 18, largeWidth = height * 9 / 16;
-    const smallHeight = (height - gap * 2) / 3, smallWidth = smallHeight * 9 / 16;
-    const left = (canvas.width - largeWidth - 20 - smallWidth) / 2;
-    const smallTop = 56 + (height - (cards.length - 1) * smallHeight - (cards.length - 2) * gap) / 2;
-    for (const [i, card] of cards.entries()) {
-      const url = URL.createObjectURL(card), img = new Image();
-      try { await new Promise((resolve,reject) => { img.onload=resolve; img.onerror=reject; img.src=url; });
-        if (i === 0) ctx.drawImage(img, left, 56, largeWidth, height);
-        else ctx.drawImage(img, left + largeWidth + 20, smallTop + (i - 1) * (smallHeight + gap), smallWidth, smallHeight);
-      } finally { URL.revokeObjectURL(url); }
-    }
-    if (data.credit) {
-      ctx.font = '20px "JetBrains Mono", monospace'; ctx.fillText(data.credit, left, 1325);
-    }
-    return encodePNG(canvas);
-  }
-  const file = (blob, filename) => new File([blob], filename, {type:'image/png'});
-  async function setImage() {
-    const files = await (bundle || prepareBundle()).pending;
-    if (!files) throw new Error('Collage could not be created');
-    return files[0];
-  }
-  async function copyImage(make, filename) {
-    try {
-      const pending = make();
-      try {
-        if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error('Clipboard unavailable');
-        await navigator.clipboard.write([new ClipboardItem({'image/png': pending})]);
-        status.textContent = L.copied;
-        showStatus(status.textContent);
-      } catch { download(await pending, filename); status.textContent = L.copyFallback; showStatus(status.textContent); }
-    } catch { status.textContent = L.failed; showStatus(L.failed); }
-  }
-  async function setDownload() {
-    status.textContent = L.busy;
-    try { download(await setImage(), 'aim-wrapped-set.png'); status.textContent = L.done; }
-    catch { status.textContent = L.failed; }
-  }
-  function setCopy() { return copyImage(setImage, 'aim-wrapped-set.png'); }
-  async function shareSet() {
-    status.textContent = L.busy;
-    try {
-      const entry = bundle || prepareBundle();
-      if (!entry.files) {
-        await entry.pending;
-        if (bundle === entry || !bundle) status.textContent = entry.files ? L.setReady : L.failed;
-        return;
-      }
-      const files = entry.files;
-      const collageOnly = [files[0]];
-      if (navigator.share && navigator.canShare?.({files: collageOnly})) {
-        const supported = navigator.canShare({files}) ? files : collageOnly;
-        try { await navigator.share({files: supported}); status.textContent = L.done; return; }
-        catch (error) { if (error.name === 'AbortError') return; }
-      }
-      download(await zip(files.map(f => [f.name, f])), 'aim-wrapped-set.zip'); status.textContent = L.done;
-    } catch { status.textContent = L.failed; }
-  }
-  window.exportCards = {one, prepare, setDownload, setCopy};
-  prepare(cur);
-  $('#list-title').textContent = L.title;
-  $('#list-hint').textContent = L.hint;
-  $('#format-label').textContent = L.format;
-  $('#format-both').textContent = L.both;
-  $('#privacy').hidden = !data.names;
-  $('#privacy-label').textContent = L.private;
-  $('#select-all').textContent = L.all;
-  $('#download-zip').textContent = L.zip;
-  $('#board-download').textContent = L.boardDownload;
-  $('#list-close').setAttribute('aria-label', L.close);
-  list.innerHTML = data.slides.map((s, i) => `<div class="list-row">
-    <label><input type="checkbox" value="${i}"${s.id === 'memory' ? '' : ' checked'}> ${nn(i + 1)} · ${esc(s.title)}</label>
-    <span class="row-actions"><button type="button" data-png="${i}">${L.png}</button><button type="button" data-copy="${i}">${L.setCopy}</button></span></div>`).join('');
-  const slots = $('#set-slots');
-  function updateSet() {
-    slots.innerHTML = selected.map((index, slot) => `<label>${slot+1} <select data-slot="${slot}" aria-label="${L.slot} ${slot+1}">${data.slides.map((slide, i) => `<option value="${i}"${i === index ? ' selected' : ''}>${nn(i+1)} · ${esc(slide.title)}</option>`).join('')}</select></label>`).join('');
-  }
-  slots.onchange = event => {
-    const slot = Number(event.target.dataset.slot), index = Number(event.target.value), old = selected.indexOf(index);
-    if (old >= 0) selected[old] = selected[slot];
-    selected[slot] = index; updateSet(); prepareBundle();
-  };
-  updateSet();
-  for (const [id, label] of Object.entries({
-    'set-title': L.set, 'set-privacy': L.setPrivacy, 'set-download': L.setDownload,
-    'set-copy': L.setCopy, 'set-share': L.setShare, 'caption-copy': L.copyCaption,
-    'comments-link': L.comments,
-  })) document.getElementById(id).textContent = label;
-  $('#caption-text').textContent = caption;
-  $('#comments-link').href = data.shareUrl;
-  $('#comments-url').textContent = data.shareUrl;
-  $('#caption-copy').onclick = async () => { try { await navigator.clipboard.writeText(caption); status.textContent = L.captionCopied; } catch { status.textContent = L.captionSelect; } };
-  $('#set-download').onclick = setDownload;
-  $('#set-copy').onclick = setCopy;
-  $('#set-share').onclick = shareSet;
-  $('#list-open').onclick = () => { status.textContent = ''; dialog.showModal(); if (!bundle) prepareBundle(); };
-  $('#list-close').onclick = () => dialog.close();
-  $('#select-all').onclick = () => list.querySelectorAll('input').forEach(node => { node.checked = true; });
-  $('#download-zip').onclick = () => run(checked(), true);
-  $('#board-download').onclick = downloadBoard;
-  list.onclick = event => {
-    const copyButton = event.target.closest('[data-copy]');
-    if (copyButton) copyImage(() => png(Number(copyButton.dataset.copy), 'story'), name(Number(copyButton.dataset.copy), 'story'));
-    const button = event.target.closest('[data-png]');
-    if (button) run([Number(button.dataset.png)], false);
-  };
+    download(await zip(files), 'aim-wrapped.zip');
+  });
+  $('#board-download').onclick = () => selection(async indices => {
+    download(await board(indices), 'aim-wrapped-board.png');
+  });
+  $('#collage-download').onclick = () => selection(async indices => {
+    download(await collage(indices.slice(0, 4)), 'aim-wrapped-set.png');
+  });
 })();
