@@ -15,7 +15,7 @@ import sys
 from collect import project_letter, write_private
 
 
-__version__ = '0.7.0'
+__version__ = '0.7.1'
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'

@@ -33,10 +33,13 @@ def capture(html, folder, fmt, wanted):
         except Exception:
             browser = p.chromium.launch()
         page = browser.new_page(viewport={'width': 450, 'height': height}, device_scale_factor=2.4)
-        url = html.resolve().as_uri()
+        url = html if isinstance(html, str) else html.resolve().as_uri()
         page.goto(f'{url}?s=1&{query}&still&sound=0')
         page.wait_for_function('document.fonts.status === "loaded"')
-        total = page.evaluate('document.querySelectorAll(".slide").length')
+        total = page.evaluate('''() => {
+          const m = (document.querySelector('.slide .chrome span')?.textContent || '').match(/\\/\\s*(\\d+)/);
+          return m ? Number(m[1]) : document.querySelectorAll('.slide').length;
+        }''')
         frames = []
         for n in screens_arg(wanted, total):
             page.goto(f'{url}?s={n}&{query}&still&sound=0')
@@ -72,18 +75,23 @@ def stitch(frames, out, seconds, fade):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('html', type=Path, help='готовая дека, например out/wrapped.html')
+    ap.add_argument('html', help='готовая дека: файл, например out/wrapped.html, или адрес https://…')
     ap.add_argument('-o', '--output', type=Path, default=None)
     ap.add_argument('--screens', default='', help='номера экранов через запятую, по умолчанию все')
     ap.add_argument('--format', choices=('story', 'square'), default='story', help='story 1080×1920, square 1080×1080')
     ap.add_argument('--seconds', type=float, default=2.4, help='сколько держится каждый экран')
     ap.add_argument('--fade', type=float, default=0.4, help='длина растворения между экранами')
     args = ap.parse_args()
-    if not args.html.exists():
-        raise SystemExit(f'нет файла {args.html}')
+    web = args.html.startswith(('http://', 'https://'))
+    if not web:
+        args.html = Path(args.html)
+        if not args.html.exists():
+            raise SystemExit(f'нет файла {args.html}')
+    elif not args.output:
+        raise SystemExit('для адреса укажи -o файл.mp4')
     if not shutil.which('ffmpeg'):
         raise SystemExit('нужен ffmpeg: brew install ffmpeg или пакет ffmpeg вашей системы')
-    out = args.output or args.html.with_name(args.html.stem + ('-square' if args.format == 'square' else '-reel') + '.mp4')
+    out = args.output or Path(args.html).with_name(args.html.stem + ('-square' if args.format == 'square' else '-reel') + '.mp4')
     with tempfile.TemporaryDirectory() as tmp:
         frames = capture(args.html, Path(tmp), args.format, args.screens)
         stitch(frames, out, args.seconds, args.fade)
