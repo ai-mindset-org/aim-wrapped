@@ -4,11 +4,17 @@ AI Mindset Wrapped v0.6.0 собирает личные итоги из лока
 
 Дека использует типографику, бумагу, анимацию и ветки из годовой деки AI Mindset. В трёх примерах по 15 экранов, данные вымышлены. [Годовая дека AI Mindset](https://wrapped.lab.aimindset.org/2026/)
 
+<p>
+  <a href="https://wrapped.lab.aimindset.org/examples/mira/"><img src="docs/mira-01.jpg" width="30%" alt="Мира Вельт, разработчик: обложка личной деки"></a>
+  <a href="https://wrapped.lab.aimindset.org/examples/lev/"><img src="docs/lev-01.jpg" width="30%" alt="Лев Речин, маркетолог: обложка личной деки"></a>
+  <a href="https://wrapped.lab.aimindset.org/examples/taya/"><img src="docs/taya-01.jpg" width="30%" alt="Тая Норд, основатель: обложка личной деки"></a>
+</p>
+
 | Пример | Что внутри |
 | --- | --- |
-| [Мира · разработчик](examples/mira/) · `out/examples/mira/index.html` | Зелёный терминал, ДНК инструментов, команды внутри ветки, файлы и форматы |
-| [Лев · маркетолог](examples/lev/) · `out/examples/lev/index.html` | Голубые плашки, мысли → тексты → кампании → каналы, карта контента, `voice.md`, крючок года |
-| [Тая · основатель](examples/taya/) · `out/examples/taya/index.html` | Кость и Signal Red, журнал решений, решения на встречу, выбранное решение года |
+| [Мира · разработчик](https://wrapped.lab.aimindset.org/examples/mira/) · `out/examples/mira/index.html` | Зелёный терминал, ДНК инструментов, команды внутри ветки, файлы и форматы |
+| [Лев · маркетолог](https://wrapped.lab.aimindset.org/examples/lev/) · `out/examples/lev/index.html` | Голубые плашки, мысли → тексты → кампании → каналы, карта контента, `voice.md`, крючок года |
+| [Тая · основатель](https://wrapped.lab.aimindset.org/examples/taya/) · `out/examples/taya/index.html` | Кость и Signal Red, журнал решений, решения на встречу, выбранное решение года |
 
 ## Собрать свой Wrapped
 
