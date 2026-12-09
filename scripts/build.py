@@ -15,7 +15,7 @@ import sys
 from collect import project_letter, write_private
 
 
-__version__ = '0.6.2'
+__version__ = '0.7.0'
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
@@ -898,6 +898,7 @@ def deck(data, story, lang, accent, style, tone, credit, show_names=False, profi
     return {
         'id': deck_id, 'title': title, 'version': __version__, 'lang': lang, 'style': style, 'accent': accent,
         'profile': profile, 'label': label, 'credit': credit,
+        'mark': 'AI Mindset Wrapped · wrapped.lab.aimindset.org' if credit else '',
         'logo': 'data:image/png;base64,' + base64.b64encode((ASSETS / 'logo.png').read_bytes()).decode('ascii') if credit else '',
         'slides': result, 'example': bool(fictional), 'empty': copy['empty'],
         'coverage': {'summary': copy['coverage'].format(first=coverage['first_day'] or copy['no_data'],

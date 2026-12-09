@@ -1,8 +1,8 @@
 ---
 name: aim-wrapped
-description: "Build a personal, offline year-in-review deck from local Claude Code and Codex logs. Use for «сделай Wrapped», «мой год с AI» or /aim-wrapped. Includes developer, marketer and founder profiles, Memory Mode and PNG export."
+description: "Build a personal, offline year-in-review deck from local Claude Code and Codex logs. Use for «сделай Wrapped», «мой год с AI» or /aim-wrapped. Includes developer, marketer and founder profiles, Memory Mode, PNG and MP4 export."
 metadata:
-  version: "0.6.2"
+  version: "0.7.0"
 ---
 
 # AI Mindset Wrapped
@@ -41,3 +41,5 @@ python3 scripts/build.py out/wrapped.json --profile marketing --style native -o 
 Путь по умолчанию – `out/wrapped.html`, указанный `-o` имеет приоритет. HTML открывается офлайн. `out/wrapped.json` остаётся локальным источником. Дай пользователю ссылку на готовый файл.
 
 Для проверки конкретного экрана используй `?s=N&still`. Проверь, что стандартный режим открывает меню последовательно. `?sound=0` выключает звук при старте. В меню «сохранить» доступны PNG 9:16 и 1:1. Отдай PNG вместе с HTML, если пользователь просил картинки. У итоговой картинки есть имя, архетип и доступные счётчики. Подтверждённые цитаты, названия проектов и файлов и записи решений остаются в локальной деке.
+
+Для сторис и рилс предложи видео: `uv run --with playwright python scripts/reel.py out/wrapped.html -o out/wrapped-reel.mp4` собирает 9:16 из всех экранов, `--screens 1,6,9,15` выбирает экраны, `--format square` даёт 1:1. Нужен ffmpeg. На каждой картинке и в каждом кадре видео стоит подпись «AI Mindset Wrapped · wrapped.lab.aimindset.org»; `--no-brand` при сборке убирает её вместе с подписью финала.

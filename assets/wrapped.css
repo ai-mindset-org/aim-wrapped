@@ -470,6 +470,10 @@ html.custom-cursor :is(input,textarea,[contenteditable]){cursor:text!important}
 .share-card .use p{overflow-wrap:anywhere}
 .credit-mark{position:absolute;bottom:19px;left:36px;right:36px;display:flex;align-items:center;gap:5px;color:var(--soft);font-size:9px}
 .credit-mark img{width:15px;height:15px;object-fit:contain}
+.export-mark{position:absolute;left:36px;right:36px;bottom:16px;color:var(--soft);font:400 9px/1.2 var(--mono);letter-spacing:.02em;opacity:.9;pointer-events:none}
+.square .export-mark{left:auto;right:36px;bottom:auto;top:18px;text-align:right;z-index:13}
+.square:has(.export-mark) .chrome>span{visibility:hidden}
+.square .export-mark span{display:none}
 .export-redacted{margin-top:40px!important;max-width:28ch;color:var(--soft);font-size:19px;line-height:1.4}
 .exported,.png .app{--jag:polygon(0 0,9% 5px,19% 2px,32% 5px,50% 2px,71% 5px,86% 2px,100% 5px,100% 100%,0 100%)}
 .exported .slide{border-radius:0}

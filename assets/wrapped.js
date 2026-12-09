@@ -199,6 +199,8 @@ T.redacted = s => `${head(s)}<p class="export-redacted"${A('up', 430)}>${t('эт
 function slideHTML(s, i, total, forExport = false) {
   const credit = s.id === 'share' && data.credit ? `<small class="credit-mark">
     <img alt="" src="${esc(data.logo)}">${esc(data.credit)}</small>` : '';
+  /* v0.7.0: на картинке и в mp4 каждого экрана остаётся подпись с адресом, откуда взялась дека */
+  const mark = (forExport || PNG) && data.mark && s.id !== 'share' ? `<small class="export-mark">${data.mark.split(' · ').map((part, j, all) => j < all.length - 1 ? `<span>${esc(part)} · </span>` : esc(part)).join('')}</small>` : '';
   return `<section class="slide th-${esc(s.theme)} t-${esc(s.type)}${s.enter === 'tear' ? ' torn' : ''}${s.id === 'cover' ? ' cover-printed' : ''}"
    data-id="${esc(s.id)}" aria-label="${esc(s.title)}">
     <div class="paper-edge"><div class="guides"><i></i><i></i></div></div>
@@ -206,7 +208,7 @@ function slideHTML(s, i, total, forExport = false) {
     <div class="slide-dots" aria-hidden="true">${Array.from({length:total}, (_, j) =>
       `<i class="${j === i ? 'current' : j < i ? 'filled' : ''}"></i>`).join('')}</div>
     <div class="body">${T[s.type](s, forExport)}${s.id === 'cover' ? '' : (s.stickers || []).map(sticker).join('')}${useHTML(s.use)}</div>
-    ${credit}</section>`;
+    ${credit}${mark}</section>`;
 }
 
 function updateBranch(s) {
