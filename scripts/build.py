@@ -15,7 +15,7 @@ import sys
 from collect import project_letter, write_private
 
 
-__version__ = '0.7.2'
+__version__ = '0.8.0'
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / 'assets'
@@ -942,6 +942,7 @@ def main(argv=None):
     parser.add_argument('--names', action='store_true', help='show project names in a legacy wrapped.json')
     parser.add_argument('--links', default=None, help=argparse.SUPPRESS)
     parser.add_argument('--share-url')
+    parser.add_argument('--team', type=Path, help='team.json from scripts/team.py: adds the team screen before the closing cards')
     parser.add_argument('--cards', type=Path, help='folder for HTML and share.txt; PNGs are made in the browser')
     parser.add_argument('-o', type=Path, default=Path('out/wrapped.html'))
     args = parser.parse_args(argv)
@@ -961,6 +962,11 @@ def main(argv=None):
         accent = args.accent or STYLE_ACCENTS.get(style, PALETTE[by_name])
         credit = '' if args.no_brand else (args.links if args.links is not None else COPY[args.lang]['credit'])
         payload = deck(data, story, args.lang, accent, style, args.tone, credit, args.names, args.profile)
+        if args.team:
+            import team as team_cut
+            screen = team_cut.slide(team_cut.merge([args.team]))
+            at = next((i for i, s in enumerate(payload['slides']) if s['id'] in ('persona', 'memory', 'share')), len(payload['slides']))
+            payload['slides'].insert(at, screen)
         if args.share_url and not re.fullmatch(r'https?://[^\s]+', args.share_url):
             raise ValueError('--share-url must be an http or https address')
         copy = COPY[args.lang]

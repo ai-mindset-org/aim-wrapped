@@ -181,6 +181,22 @@ T.persona = s => `<div class="kick flow"${A('up', 160)}>${md(s.kicker)}</div><h2
   <ul class="persona-evidence">${s.entries.map((row, i) => `<li${A('up', 920 + i * 130)}><span>${esc(row.title)}</span><b>${esc(row.value)}</b></li>`).join('')}</ul>`;
 T.memory = s => `${head(s)}<ol class="memory-list">${s.cards.map((row, i) =>
   `<li${A('up', 360 + i * 170)}><b>${esc(row.title)}</b><p>${esc(row.text)}</p></li>`).join('')}</ol>`;
+/* v0.8.0: командный срез – часы по людям, общие цифры, месяцы и рекорды */
+T.team = s => {
+  const max = Math.max(...s.board.map(row => row[1]), 1);
+  const peak = Math.max(...(s.values || []).filter(Boolean), 1);
+  const rows = 560 + s.board.length * 100, tail = rows + 700;
+  const months = t('янв фев мар апр май июн июл авг сен окт ноя дек', 'jan feb mar apr may jun jul aug sep oct nov dec').split(' ');
+  return `${head(s)}
+  <div class="team-score"${A('up', 340)}><b${cnt(s.value, 440)}</b><p>${esc(s.label)}</p></div>
+  <ol class="team-board">${s.board.map(([who, hours], i) => `<li${A('up', 520 + i * 100)}>
+    <span>${esc(who)}</span><i class="tb-bar${i === 0 ? ' acc' : ''}"${A('wipe', 600 + i * 100, `--w:${Math.max(4, Math.round(hours / max * 100))}%`)}></i><b>${fmt(hours)}</b></li>`).join('')}</ol>
+  ${stats(s.stats, rows)}
+  ${(s.values || []).some(Boolean) ? `<div class="team-months">${s.values.map((v, i) => `<span title="${months[i]} · ${v ? fmt(v) : '-'}">
+    <i class="${v === peak ? 'acc' : ''}"${A('grow', rows + 200 + i * 45, `--h:${v ? Math.max(6, Math.round(v / peak * 100)) : 2}%`)}></i><small>${months[i]}</small></span>`).join('')}</div>` : ''}
+  <ul class="team-records">${s.records.map((r, i) => `<li${A('left', tail + i * 150)}><b>${esc(r.v)}</b> <span>${esc(r.who)}</span></li>`).join('')}</ul>
+  ${note({note: s.note})}`;
+};
 T.share = s => `<div class="share-card"><div class="kick flow"${A('up', 160)}>${md(s.kicker)}</div>
   <h2 class="cv-title"${A('up', 260)}>${esc(s.name)}</h2><p class="share-persona"${A('up', 360)}>${esc(s.persona || s.year)}</p>
   <pre class="summary-art" aria-hidden="true"${A('wipe', 510)}>${esc(personalArt(s).join('\n'))}</pre>

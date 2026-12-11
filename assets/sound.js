@@ -273,6 +273,7 @@ const branches = {
   results: [['.facts li', 'brush', 2]],
   persona: [['.letter-tile', 'drop', 2]],
   share: [['.summary-art', 'glyph']],
+  team: [['.tb-bar', 'brush'], ['.team-months i', 'grow', 3], ['.team-records li', 'type']],
 };
 
 const delay = el => parseFloat(el.style.getPropertyValue('--d')) || Number(el.dataset.t) || 0;

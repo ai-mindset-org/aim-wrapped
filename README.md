@@ -1,6 +1,6 @@
 # Твой год с AI
 
-AI Mindset Wrapped v0.7.2 собирает личные итоги из локальных логов Claude Code и Codex. Итог – один HTML с декой, звуком и сохранением карточек в PNG. Открой файл двойным щелчком, сеть для просмотра не нужна.
+AI Mindset Wrapped v0.8.0 собирает личные итоги из локальных логов Claude Code и Codex. Итог – один HTML с декой, звуком и сохранением карточек в PNG. Открой файл двойным щелчком, сеть для просмотра не нужна.
 
 Дека использует типографику, бумагу, анимацию и ветки из годовой деки AI Mindset. В трёх примерах по 15 экранов, данные вымышлены. [Годовая дека AI Mindset](https://wrapped.lab.aimindset.org/2026/)
 
@@ -60,6 +60,10 @@ python3 scripts/build.py out/wrapped.json --profile marketing --style native -o 
 `?s=N` выбирает доступный экран. `?sound=0` запускает деку тихо. `?still` отключает движение и звук. Для просмотра любого экрана без изменения прогресса открой `?s=N&still`. Режимы `?s=N&png` и `?s=N&png=1x1` показывают версию PNG без панели управления.
 
 Коллектор сохраняет названия только с `--names`, а текст первого наблюдаемого запроса – только с `--first-prompt`. Крючок года выбирает человек. Эту цитату передают с отдельным согласием. [Поля для маркетолога и основателя](SKILL.md#добавить-подтверждённые-данные)
+
+## Командный срез
+
+Команда собирает общий экран из личных файлов: каждый запускает skill у себя и отдаёт только цифры. `python3 scripts/team.py a.json b.json --team "Команда" --html out/team.html` собирает страницу среза, `scripts/build.py … --team out/team.json` добавляет экран команды в личную деку. Понимает и `wrapped.json` этого skill, и файлы стены команды AI Mindset. [Пример: команда AI Mindset, хакатон 11.12.2026](examples/team/team.json)
 
 Механики подсмотрены в трёх проектах. [Claude Wrapped](https://github.com/nateherkai/claude-wrapped), [AI Wrapped](https://github.com/alexey-muzyka-1/ai-wrapped), [AI Wrapped в Trabun Skills](https://github.com/danieltrbn/trabun-skills/tree/main/skills/ai-wrapped)
 

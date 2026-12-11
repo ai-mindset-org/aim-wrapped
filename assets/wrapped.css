@@ -578,3 +578,25 @@ body.png .toolbar,body.png .rail{display:none}
 .funnel-grid b{font-size:min(36px,calc(255px / var(--len,5)))}
 .t-persona .persona-evidence b{font-size:28px}
 .t-persona .persona-evidence span{font-size:17px}
+
+/* v0.8.0 · командный срез */
+.team-score{margin:6px 0 10px}
+.team-score b{display:block;font:700 64px/1.05 var(--mono);letter-spacing:-.04em}
+.team-score p{margin-top:6px;font-size:14px;color:var(--soft)}
+.team-board{list-style:none;display:grid;gap:3px;margin:0 0 10px;padding:0}
+.team-board li{display:grid;grid-template-columns:13ch minmax(0,1fr) 5ch;gap:8px;align-items:center;font:400 12.5px/19px var(--mono)}
+.team-board span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.team-board b{text-align:right}
+.tb-bar{display:block;height:10px;width:var(--w);background:currentColor;opacity:.92}
+.tb-bar.acc{background:var(--red);opacity:1}
+.team-months{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:62px;margin:4px 0 8px}
+.team-months span{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:3px}
+.team-months i{display:block;height:var(--h);background:currentColor;opacity:.55;transform-origin:bottom}
+.team-months i.acc{background:var(--red);opacity:1}
+.team-months small{font:400 9px/1 var(--mono);color:var(--soft);text-align:center}
+.team-records{list-style:none;margin:6px 0 0;padding:8px 0 0;border-top:1px solid var(--line);font:400 12.5px/21px var(--mono)}
+.team-records span{color:var(--soft)}
+@media(max-width:640px){
+  .team-score b{font-size:clamp(44px,14vw,60px)}
+  .team-board li{font-size:11.5px;line-height:18px}
+}

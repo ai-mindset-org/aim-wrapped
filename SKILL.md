@@ -2,7 +2,7 @@
 name: aim-wrapped
 description: "Build a personal, offline year-in-review deck from local Claude Code and Codex logs. Use for «сделай Wrapped», «мой год с AI» or /aim-wrapped. Includes developer, marketer and founder profiles, Memory Mode, PNG and MP4 export."
 metadata:
-  version: "0.7.2"
+  version: "0.8.0"
 ---
 
 # AI Mindset Wrapped
@@ -35,6 +35,18 @@ python3 scripts/build.py out/wrapped.json --profile marketing --style native -o 
 - `hook` – `{text, date, consent: true}`. Добавь заголовок, который выбрал и согласовал человек. Дату указывай, если она известна.
 
 Сохраняй `name` в списках проектов и в маркетинговых деталях только при согласии на имена. Опускай неизвестные поля. Полные схемы видны в [примерах](examples/).
+
+## Командный срез
+
+Когда команда собирает Wrapped вместе, каждый запускает skill у себя и передаёт один файл с цифрами: `out/wrapped.json` этого skill или `aim-wrapped-<год>.json` со стены команды AI Mindset. Тексты промптов, пути и проекты в срез не попадают.
+
+```
+python3 scripts/team.py anna.json max.json ira.json --team "Команда" -o out/team.json
+python3 scripts/team.py out/team.json --html out/team.html
+python3 scripts/build.py out/wrapped.json out/story.json --team out/team.json
+```
+
+Первая команда сводит файлы в `team.json`, вторая собирает страницу командного среза, третья добавляет экран команды в личную деку перед финалом. На экране общие часы, рейтинг часов по людям, промпты, месяцы и до трёх рекордов (серия, самая длинная сессия, рекорд дня). Имя на экране – то, что человек вписал в свой файл. Пример – стена команды AI Mindset с хакатона 11.12.2026: [`examples/team/team.json`](examples/team/team.json).
 
 ## Проверить и передать
 
